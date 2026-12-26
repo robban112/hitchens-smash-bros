@@ -96,6 +96,11 @@ export function fighter(hero: number | boolean, side: number, lives: number) {
     ground: 0,
     air: 1,
     rose: false,
+    active: 0,
+    age: 0,
+    struck: 0,
+    confirm: 0,
+    airFacing: 0,
     jumpBuffer: 0,
     hopWindow: 0,
     fast: false,
@@ -136,6 +141,92 @@ export function fighter(hero: number | boolean, side: number, lives: number) {
   };
 }
 export type Fighter = ReturnType<typeof fighter>;
+// Arc angles in degrees, measured upward from the fighter's facing direction.
+// The renderer and simulation sample the same stroke over its active frames.
+const arcs: Record<string, number[]> = {
+  side: [5, 4, 13, 105, 14, -20, 10, 7, 23],
+  sweep: [6, 5, 14, 92, -14, -32, 7, 5, 58],
+  upper: [6, 5, 15, 107, 14, 108, 9, 10, 84],
+  air: [4, 7, 14, 88, 44, -248, 7, 6, 46],
+  forward: [6, 5, 16, 108, 32, -32, 11, 10, 27],
+  back: [7, 4, 18, 97, 145, 207, 13, 12, 22],
+  juggle: [4, 5, 12, 98, 24, 138, 7, 8, 82],
+  spike: [9, 5, 22, 106, -50, -117, 14, 14, -78],
+};
+export function arc(f: Fighter) {
+  const row = arcs[f.action];
+  if (!row) return;
+  const [wind, frames, rest, length, from, to, damage, power, angle] = row;
+  const id = f.owl ? 4 : f.hero;
+  return {
+    wind: wind + [0, 4, 2, -1, 0][id],
+    frames,
+    rest: rest + [0, 5, 2, 0, 1][id],
+    length: length + [0, 22, 27, -6, 9][id],
+    from,
+    to,
+    damage: damage + [0, 4, 1, 1, -1][id],
+    power: power * (f.big ? 1.12 : 1),
+    angle,
+  };
+}
+export function arcAngle(
+  a: NonNullable<ReturnType<typeof arc>>,
+  frame: number,
+) {
+  return (
+    ((a.from +
+      (a.to - a.from) * Math.min(1, Math.max(0, frame / (a.frames - 1)))) *
+      Math.PI) /
+    180
+  );
+}
+function contact(
+  f: Fighter,
+  o: Fighter,
+  a: NonNullable<ReturnType<typeof arc>>,
+) {
+  const dx = (o.x - f.x) * f.dir,
+    dy = o.y - f.y,
+    scale = f.giant ? 2 : 1;
+  // Sample between adjacent ticks to cover fast sweeps without tunnelling.
+  for (let j = 0; j <= 4; j++) {
+    const r = arcAngle(a, f.age - j / 4);
+    for (const fraction of [0.28, 0.57, 0.82, 1]) {
+      const x = Math.cos(r) * fraction * a.length * scale,
+        y = (42 + Math.sin(r) * fraction * a.length) * scale;
+      if (
+        Math.hypot(dx - x, Math.max(0, dy - y, y - dy - (o.giant ? 150 : 76))) <
+        27 * scale
+      )
+        return true;
+    }
+  }
+  return false;
+}
+function launchAngle(f: Fighter, grab: boolean, source: string) {
+  if (grab) return f.prev.has("up") ? 78 : 29;
+  if (source !== "strike") return source === "spell" ? 23 : 40;
+  return (
+    arc(f)?.angle ??
+    (
+      {
+        heavy: [24, 44, 66, 33, 6][f.owl ? 4 : f.hero],
+        dash: 21,
+        rise: 79,
+        pounce: 53,
+        dive: -58,
+        golf: 22,
+        beer: 48,
+        special: 40,
+        nova: 55,
+        eclipse: 57,
+        hit: [25, 42, 62, 38][f.hero],
+      } as Record<string, number>
+    )[f.move] ??
+    33
+  );
+}
 export type EventFn = (f: Fighter, label: string) => void;
 export const items = [
   "Läkedryck",
@@ -242,12 +333,27 @@ export class Game {
       press("down");
       press("special");
     }
+    if (f.hopWindow) press("jump");
+    if (
+      difficulty >= 2 &&
+      !returnHome &&
+      f.confirm &&
+      f.move === "upper" &&
+      f.ground >= 0
+    ) {
+      k.clear();
+      press("up");
+      press("jump");
+      press("hit");
+    } else if (difficulty >= 2 && f.ground >= 0 && k.has("hit") && t % 4 === 0)
+      press("up");
     if (f.barrel) press("use");
     return k;
   }
   // Cancel pending attacks, including charged swings, on the contact frame.
   stagger(f: Fighter, frames: number) {
     f.lightWindow = 0;
+    f.active = f.struck = f.confirm = 0;
     f.queuedLight = false;
     f.command = "";
     f.buffer = f.hopWindow = f.jumpBuffer = 0;
@@ -268,7 +374,8 @@ export class Game {
     light?: Strike,
     source: "strike" | "spell" | "barrel" = "strike",
   ) {
-    if (!o.lives || f.team === o.team || o.inv) return;
+    if (!o.lives || f.team === o.team || o.inv || o.impact) return;
+    if (source === "strike") f.struck |= 1 << this.fighters.indexOf(o);
     if (o.blocking && !grab && o.guard > 0) {
       const perfect = o.parry > 0;
       if (!perfect) o.guard -= dmg * 2;
@@ -298,8 +405,12 @@ export class Game {
       (1 + o.damage / 89) *
       (o.big ? 0.88 - Math.min(0.14, o.damage * 0.001) : 1) *
       (f.giant ? 1.28 : 1);
-    o.vx = (grab ? f.dir : Math.sign(o.x - f.x) || f.dir) * v;
-    o.vy = v * (grab && f.prev.has("up") ? 1.55 : 0.64);
+    const angle = (launchAngle(f, grab, source) * Math.PI) / 180;
+    const speed = v * 1.19;
+    o.vx =
+      (grab ? f.dir : Math.sign(o.x - f.x) || f.dir) * speed * Math.cos(angle);
+    o.vy = speed * Math.sin(angle);
+    if (source === "strike" && !grab) f.confirm = 9;
     // Keep launch distance independent of the longer counterattack lockout.
     const linker = light && light.power < 3;
     const launch = linker ? 5 : Math.min(45, Math.round(v + 5));
@@ -311,7 +422,7 @@ export class Game {
     );
     o.launch = launch;
     if (source === "strike" && f.move === "heavy" && !light) {
-      o.impact = f.big ? 6 : 4;
+      f.impact = o.impact = f.big ? 6 : 4;
     }
     o.ground = -1;
     this.emit(o, "+" + Math.round(dmg) + "%");
@@ -329,11 +440,13 @@ export class Game {
         if (keys)
           for (const key of keys) (this.frozenKeys[i] ??= new Set()).add(key);
       });
-    if (this.fighters.some((f) => f.impact)) {
-      remember();
-      for (const f of this.fighters) if (f.impact) f.impact--;
-      return;
-    }
+    const paused = this.fighters.map((f, i) => {
+      if (!f.impact) return false;
+      f.impact--;
+      for (const key of inputs[i] ?? [])
+        (this.frozenKeys[i] ??= new Set()).add(key);
+      return true;
+    });
     // The last six frames of a nova suspend the arena before detonation.
     const stopping = this.fighters.filter(
       (f) => f.move === "nova" && f.wind > 1 && f.wind <= 7,
@@ -365,7 +478,7 @@ export class Game {
       ];
     }
     this.fighters.forEach((f, i) => {
-      if (!f.lives) return;
+      if (!f.lives || paused[i]) return;
       const k = new Set(inputs[i] ?? this.bot(i));
       for (const key of this.frozenKeys[i] ?? []) k.add(key);
       this.frozenKeys[i]?.clear();
@@ -410,6 +523,7 @@ export class Game {
         f.fast = true;
 
       for (let a of [
+        "confirm",
         "cd",
         "inv",
         "stun",
@@ -429,6 +543,7 @@ export class Game {
         !(f.action === "heavy" && f.anim) && !f.stun && !f.wind && !f.roll;
       f.blocking = free && held("shield") && f.guard > 0 && !f.charge;
       if (f.blocking || f.roll) {
+        f.active = f.confirm = 0;
         f.lightWindow = 0;
         f.queuedLight = false;
       }
@@ -451,9 +566,35 @@ export class Game {
         f.jumpBuffer = 0;
       }
       if (free && !f.stun && !f.hang) {
-        if (dx && !f.charge) f.dir = dx;
+        if (dx && !f.charge && !f.active) f.dir = dx;
+        const launcher = f.move === "upper" || f.move === "juggle";
+        const chain = f.move === "hit" && f.lightWindow > 0;
+        const shift = f.hero === 3 && ["dive", "pounce"].includes(f.move);
+        const jumpCancel =
+          f.confirm &&
+          f.jumpBuffer &&
+          (launcher || chain || f.move === "sweep") &&
+          (f.ground >= 0 || f.air || f.wings);
+        const specialCancel =
+          f.command === "special" &&
+          ((chain && f.hero !== 1) ||
+            (launcher && f.hero === 1) ||
+            (shift && f.vertical < 0));
+        const branch = chain && f.command === "hit" && (f.vertical || f.aim);
+        if (
+          f.confirm &&
+          !held("shield") &&
+          (jumpCancel ||
+            specialCancel ||
+            branch ||
+            (shift && f.command === "hit"))
+        ) {
+          f.cd = f.active = f.confirm = f.anim = f.lightWindow = 0;
+          if (jumpCancel) f.action = f.move = "";
+        }
         if (f.command === "dodge" && (f.ground >= 0 || !f.used) && !f.cd) {
           f.command = "";
+          f.hopWindow = 0;
           f.used = f.ground < 0;
           f.fast = false;
           f.roll = 12;
@@ -468,12 +609,14 @@ export class Game {
             f.jumpBuffer = 0;
             f.hopWindow = 0;
             f.fast = false;
+            if (f.ground >= 0) f.airFacing = f.dir;
             if (held("down") && f.ground > 0) {
               f.y -= 5;
               f.vy = -2;
               f.ground = -1;
             } else if (f.ground >= 0 || f.air || f.wings) {
               if (f.ground < 0) {
+                f.airFacing ||= f.dir;
                 f.air = 0;
                 f.flip = 22;
                 this.emit(f, "Dubbelhopp");
@@ -496,7 +639,9 @@ export class Game {
             const up = cmd ? f.vertical > 0 : held("up"),
               down = cmd ? f.vertical < 0 : held("down"),
               side = cmd ? f.aim : dx;
+            const aerial = f.ground < 0;
             if (side && cmd) f.dir = side;
+            if (cmd === "hit" && aerial && f.airFacing) f.dir = f.airFacing;
             let move = "";
             if (f.charge) {
               if (!held("ult") || f.charge >= 80) move = "golf";
@@ -520,7 +665,24 @@ export class Game {
             else if (cmd === "special")
               move = up ? "rise" : down ? "down" : side ? "dash" : "special";
             else if (cmd === "heavy") move = "heavy";
-            else if (cmd === "hit") move = up ? "upper" : "hit";
+            else if (cmd === "hit")
+              move = aerial
+                ? up
+                  ? "juggle"
+                  : down
+                    ? "spike"
+                    : side
+                      ? side === f.dir
+                        ? "forward"
+                        : "back"
+                      : "air"
+                : up
+                  ? "upper"
+                  : down
+                    ? "sweep"
+                    : side
+                      ? "side"
+                      : "hit";
             if (move) {
               if (move === "dash" && f.hero === 3)
                 move = f.leapt ? "" : f.owl ? "dive" : "pounce";
@@ -529,6 +691,7 @@ export class Game {
               if (move) {
                 let ult = ["beer", "golf", "nova", "eclipse"].includes(move);
                 if (ult) f.meter = 0;
+                f.struck = f.active = f.age = f.confirm = 0;
                 f.move = f.action = move;
                 f.wind =
                   move === "nova" || move === "eclipse"
@@ -554,6 +717,13 @@ export class Game {
                         ? 10
                         : 21);
                 f.anim = f.wind + 10;
+                const directional = arc(f);
+                if (directional) {
+                  f.flip = 0;
+                  f.wind = directional.wind;
+                  f.cd = f.anim =
+                    f.wind + directional.frames + directional.rest - 1;
+                }
                 if (move === "heavy") {
                   f.anim = f.cd = f.wind + heavyMove(f).recovery - 1;
                   f.vx = 0;
@@ -649,7 +819,7 @@ export class Game {
     });
     // Read both players' defenses before resolving strikes, even on the last windup frame.
     this.fighters.forEach((f, i) => {
-      if (!f.lives) return;
+      if (!f.lives || paused[i]) return;
       const targets = this.enemies(f),
         o = targets[0];
       if (
@@ -678,8 +848,24 @@ export class Game {
             f.y >= o.y))
       )
         f.wind = 1;
-      if (!f.stun && f.wind && !--f.wind) {
-        if (f.move === "heavy" && f.hero === 2) this.sound(f, "smash");
+      const first = !f.stun && f.wind > 0 && !--f.wind;
+      if (first) {
+        f.active =
+          arc(f)?.frames ??
+          (f.move === "heavy"
+            ? 5
+            : ["hit", "dash", "rise", "special", "pounce", "dive"].includes(
+                  f.move,
+                )
+              ? 3
+              : 1);
+        f.age = 0;
+      }
+      if (!f.stun && f.active) {
+        f.active--;
+        if (!first) f.age++;
+
+        if (first && f.move === "heavy" && f.hero === 2) this.sound(f, "smash");
         if (f.move === "beer") this.sound(f, "slam");
         if (f.move === "golf") this.sound(f, "golf");
         let m = f.move,
@@ -690,6 +876,7 @@ export class Game {
         const light =
           m === "hit" ? lightMoves(f.hero, f.owl)[f.lightIndex] : undefined;
         if (m === "special" && (f.hero === 2 || f.owl)) {
+          f.active = 0;
           this.shots.push({
             x: f.x,
             y: f.y + 42,
@@ -700,10 +887,17 @@ export class Game {
           this.sound(f, "shift");
           return;
         }
-        if (m === "nova" || m === "eclipse" || (heavy && f.big))
+        if (first && (m === "nova" || m === "eclipse" || (heavy && f.big)))
           this.sound(f, "slam");
         for (const o of targets) {
           if (f.stun) break;
+          if (f.struck & (1 << this.fighters.indexOf(o))) continue;
+          const directional = arc(f);
+          if (directional) {
+            if (contact(f, o, directional))
+              this.hit(f, o, directional.damage, directional.power);
+            continue;
+          }
           const dist = o.x - f.x;
           if (m === "nova" || m === "eclipse") {
             const nova = m === "nova";
@@ -718,8 +912,10 @@ export class Game {
               dist * f.dir >= -20 &&
               Math.abs(dist) < h.reach &&
               Math.abs(o.y - f.y) < h.height
-            )
-              this.hit(f, o, h.damage, h.power);
+            ) {
+              const edge = f.big && Math.abs(dist) > h.reach * 0.72;
+              this.hit(f, o, h.damage, h.power * (edge ? 1.14 : 1));
+            }
             continue;
           }
           if (m === "pounce" || m === "dive") {
@@ -781,7 +977,7 @@ export class Game {
       }
     });
     this.fighters.forEach((f, i) => {
-      if (!f.lives) return;
+      if (!f.lives || paused[i]) return;
       const o = this.enemies(f)[0],
         held = (s: string) => f.prev.has(s);
       if (!f.hang) {
@@ -798,11 +994,13 @@ export class Game {
               f.vy - 0.55,
             );
         f.y += f.vy;
+        if (!f.airFacing) f.airFacing = f.dir;
         f.ground = -1;
         floors.forEach(([x, w, y], j) => {
           let edge = Math.abs(f.x - x) - w / 2;
           if (edge <= 0 && old >= y && f.y <= y && f.vy <= 0) {
             if (f.vy < -7) f.landing = 9;
+            f.airFacing = 0;
             f.leapt = false;
             f.fast = false;
             f.hopWindow = 0;
