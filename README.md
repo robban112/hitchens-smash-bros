@@ -23,8 +23,10 @@ Run `node tests/teams.mjs http://localhost:5173/` for mixed teams. Add `--full` 
 
 Vercel handles the temporary handshake. The creator simulates the match and the guest sends controls over direct WebRTC. Peers can see each other's network addresses. Some networks block direct connections. There is no relay. If the guest disconnects, a bot takes over for up to 30 seconds. Rejoin using the same tab and code. If the host leaves, the match ends.
 
-- Move with WASD, jump with Space, drop with S + Space and grab a ledge with U. Offstage, hold toward the arena and press Space for a stronger air jump. Use W + K for extra height.
-- Tap J (Xbox X or PlayStation Square) for each light strike. Bobban cuts, reverses, stabs and spins. Phille sweeps, lifts and chops. Queue one follow-up during a swing or tap within 0.35 seconds of its recovery. Being staggered resets the chain.
+- Move with WASD. Tap Space for a short hop, hold for a full jump and press it again to double jump. Tap S while falling to fast-fall. Drop with S + Space and grab a ledge with U. Offstage, hold toward the arena and press Space for a stronger air jump. Use W + K for extra height.
+- Press W + J to launch a fighter, then jump on contact and press W + J again for an aerial juggle. S + J sweeps on the ground and spikes in the air. Use A/D + J in the air to strike forward or behind relative to takeoff. Neutral J in the air sweeps around you.
+- On contact, branch a light chain into a directional attack or jump. Bobban and Bobbo can also branch into specials. Phille can follow a launcher with a special. Thiccel can transform after landing a pounce or dive. Misses retain recovery.
+- Tap J (Xbox X or PlayStation Square) for each light strike. Bobban cuts, reverses, stabs and spins. Phille sweeps, lifts and strikes with the haft. Queue one follow-up during a swing or tap within 0.35 seconds of its recovery. Being staggered resets the chain.
 - K uses a special, L starts a heavy strike. Try W + K to recover, S + K for smoke or healing, and a horizontal direction + K to dash.
 - Hold Shift to block. E dodges. U grabs. I throws a picked-up barrel.
 - At full yellow charge, hold and release Q for Bobban's golf swing or press Q for Phille's beer slam.

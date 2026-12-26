@@ -586,3 +586,7 @@ dialog h2 {
   top: 1cqw;
   right: 2cqw;
 }
+
+#controls p {
+  margin: 0.72cqw 0;
+}
