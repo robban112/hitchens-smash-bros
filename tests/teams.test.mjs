@@ -65,3 +65,24 @@ test("a bot targets a living opponent and follows its own difficulty", () => {
   d.x = c.x - 130;
   assert.ok(g.bot(2).has("left"));
 });
+
+test("free-for-all keeps three rival identities across respawns and ends at one survivor", () => {
+  const g = teams(2, 2);
+  g.setup(g.seats.slice(0, 3));
+  const [a, b, c] = g.fighters;
+  const step = () => g.advance(g.fighters.map(() => new Set()));
+  assert.equal(new Set(g.fighters.map((f) => f.x)).size, 3);
+  for (const f of g.fighters) assert.equal(g.enemies(f).length, 2);
+  c.x = bounds.side + 100;
+  step();
+  assert.equal(c.team, 2);
+  assert.equal(c.x, 0);
+  for (const f of [a, b]) {
+    for (let i = 0; i < 2; i++) {
+      f.x = bounds.side + 100;
+      step();
+    }
+    assert.equal(g.over, f === b);
+  }
+  assert.equal(c.lives, 1);
+});

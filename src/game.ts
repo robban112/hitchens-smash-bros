@@ -280,13 +280,18 @@ export class Game {
     this.seats = seats;
     this.fighters = seats.map(({ hero }, i) => {
       const f = fighter(hero, i % 2 ? 1 : -1, this.lives);
-      f.x += Math.sign(f.x) * Math.floor(i / 2) * 126;
+      if (seats.length === 3) {
+        f.team = i;
+        if (i === 2) f.x = 0;
+      } else f.x += Math.sign(f.x) * Math.floor(i / 2) * 126;
       return f;
     });
   }
   get over() {
-    return [0, 1].some(
-      (team) => !this.fighters.some((f) => f.team === team && f.lives > 0),
+    const survivor = this.fighters.find((f) => f.lives > 0);
+    return (
+      !survivor ||
+      !this.fighters.some((f) => f.lives > 0 && f.team !== survivor.team)
     );
   }
   enemies(f: Fighter) {
@@ -1362,6 +1367,8 @@ export class Game {
       ) {
         this.emit(f, "Utslagen!");
         Object.assign(f, fighter(f.hero, i % 2 ? 1 : -1, f.lives - 1), {
+          team: f.team,
+          ...(this.fighters.length === 3 && i === 2 ? { x: 0 } : {}),
           meter: f.meter,
           inv: 104,
         });
