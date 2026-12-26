@@ -34,6 +34,19 @@ def shape(p,c,x,y,z,w,d,h,tilt=0,kind='ball'):
         mod.width=.14
         mod.segments=2
     return o
+def blade(parent, points, color, depth, offset=0):
+    """Extrude a weapon silhouette in its local XZ plane."""
+    n=len(points)
+    verts=[(x,y,z) for y in (offset-depth,offset+depth) for x,z in points]
+    faces=[tuple(range(n)),tuple(reversed(range(n,2*n)))]
+    faces.extend((i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n))
+    mesh=b.data.meshes.new("Edge")
+    mesh.from_pydata(verts,[],faces)
+    mesh.update()
+    obj=b.data.objects.new("Blade",mesh)
+    b.context.scene.collection.objects.link(obj)
+    obj.parent=parent
+    mesh.materials.append(mat(color))
 ink='15132a'
 gold='ffb72b'
 skin='ffad76'
@@ -86,15 +99,22 @@ for big in [False,True]:
             shape(head,'ffdc4a',-.52+.2*i,-.26,.62,.235,.29,.39,-.9+i*.24,'cone')
         shape(head,gold,-.43,-.41,.4,.19,.13,.32,.6)
     hand=part(name+'Weapon',.23,-.19,-.39,arm)
-    shape(hand,brown,0,0,.25,.059,.059,.65,0,'box')
+    shape(hand,brown,0,0,.36 if big else 0,.064,.064,.86 if big else .32,0,'box')
+    shape(hand,gold,0,0,-.48 if big else -.31,.11,.09,.095)
     if big:
-        shape(hand,ink,0,0,.86,.37,.09,.22,0,'box')
+        shape(hand,ink,0,0,1.08,.24,.14,.24,0,'box')
         for side in [-1,1]:
-            shape(hand,steel,side*.35,0,.86,.18,.115,.39,side*.1)
-        shape(hand,gold,0,-.1,.86,.145,.05,.145,.78,'box')
+            def wing(points,c,d):
+                blade(hand,[(side*x,z) for x,z in points[::side]],c,d)
+            wing([(.1,.94),(.28,.85),(.53,.50),(.73,.80),(.8,1.14),(.71,1.44),(.49,1.69),(.29,1.35),(.1,1.24)],'445578',.095)
+            wing([(.53,.50),(.73,.80),(.8,1.14),(.71,1.44),(.49,1.69),(.57,1.32),(.59,1.04)],'e4fbff',.105)
+        shape(hand,gold,0,-.15,1.08,.19,.05,.19,.78,'box')
+        shape(hand,'e52d19',0,-.21,1.08,.1,.04,.1,.78,'box')
     else:
-        shape(hand,gold,0,0,.16,.22,.09,.055,0,'box')
-        shape(hand,steel,0,0,.53,.14,.07,.39,0,'cone')
+        blade(hand,[(-.13,.19),(.13,.19),(.21,.56),(.20,1.04),(.07,1.57),(-.13,1.16),(-.18,.54)],'57b5ed',.06)
+        blade(hand,[(0,.2),(.13,.19),(.21,.56),(.20,1.04),(.07,1.57)],'eeffff',.068)
+        shape(hand,gold,0,0,.2,.34,.09,.066,0,'box')
+        shape(hand,'0fdfff',0,-.1,.2,.105,.05,.105,.78,'box')
     club=part(name+'Alt',.23,-.2,-.39,arm)
     if big:
         shape(club,gold,0,0,.12,.22,.22,.34,0,'box')
