@@ -6,11 +6,20 @@ import { Bursts, spell } from "./effects";
 import "./style.css";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { Game, fighter, floors, items, type Fighter } from "./game";
+import { Game, fighter, floors, type Fighter } from "./game";
+import { drawDrop, drawBarrel, icons, showGuide } from "./pickups";
 import { animateLight } from "./weapon";
 import { arena, fx as c, bg, rect, text, oval, platform } from "./arena";
 const el = (s: string) => document.getElementById(s)!;
 const dialog = document.querySelector("dialog")!;
+showGuide(el("items"));
+el("guide").onclick = () => {
+  const guide = el("items");
+  guide.hidden = !guide.hidden;
+  el("controls").hidden = !guide.hidden;
+  el("guide").textContent = guide.hidden ? "Föremål" : "Kontroller";
+  el("helpTitle").textContent = guide.hidden ? "Kontroller" : "Föremål";
+};
 const menu = el("menu"),
   overlay = el("overlay"),
   start = el("start") as HTMLButtonElement,
@@ -340,10 +349,12 @@ function draw() {
   } else {
     let [a, b] = game.fighters;
     const inner = floors[0][1] / 2 - 100;
-    const left = Math.min(a.x, b.x, inner),
-      right = Math.max(a.x, b.x, -inner);
-    const bottom = Math.min(a.y, b.y),
-      top = Math.max(a.y, b.y, 0);
+    // Keep pickups clear of the health panels even on the highest platforms.
+    const [itemX = a.x, itemY = a.y] = game.drop;
+    const left = Math.min(a.x, b.x, inner, itemX),
+      right = Math.max(a.x, b.x, -inner, itemX);
+    const bottom = Math.min(a.y, b.y, itemY),
+      top = Math.max(a.y, b.y, 0, itemY);
     let zoom = Math.min(
       1.65,
       1330 / (right - left + 375),
@@ -357,14 +368,11 @@ function draw() {
     c.translate(X(0), Y(0));
     c.scale(zoom, zoom);
     floors.forEach(([x, w, y], i) => platform(c, x, -y, w, !i));
-    let [dx, dy, item] = game.drop;
-    if (game.drop.length) {
-      oval(c, dx, -dy, 20, 20, "#ffcb36");
-      text(c, "✦", dx, -dy + 10, 29);
-      text(c, items[item], dx, -dy - 28, 16);
-    }
-    for (let s of game.shots) oval(c, s.x, -s.y, 20, 20, "#f57832");
     c.restore();
+    const [dx, dy, item] = game.drop;
+    if (game.drop.length) drawDrop(c, item, X(dx), Y(dy), zoom, game.tick);
+    for (const s of game.shots)
+      drawBarrel(c, X(s.x), Y(s.y), zoom, game.tick, s.d);
     game.fighters.forEach((f, i) => {
       let x = X(f.x),
         y = Y(f.y),
@@ -454,7 +462,10 @@ function draw() {
         "#ffdb68",
         "right",
       );
-      if (f.barrel) text(c, "I • Kasta tunna", h + 130, 155, 22);
+      if (f.barrel) {
+        c.drawImage(icons[7], h + 18, 125, 42, 42);
+        text(c, "I • Kasta tunna", h + 150, 155, 22);
+      }
     });
     bursts.draw(X, Y, zoom);
     for (let l of labels)

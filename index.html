@@ -65,27 +65,34 @@
         </div>
       </section>
       <dialog>
-        <h2>Kontroller</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Handling</th>
-              <th>Tangentbord</th>
-              <th>Xbox / PS</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-        <p>
-          Riktning + special ändrar attacken. Håll nedåt och hoppa för att falla
-          igenom. Håll grepp för att fånga kanten.
-        </p>
-        <p>
-          Slå ut motståndaren ur arenan. Vid 100 % kraft kan Bobban hålla in Q
-          och släppa för ett golfslag. Phille dricker öl och slår yxan i marken.
-        </p>
-        <p>Spelare 2 använder handkontroll. Pausa med Esc eller Start.</p>
-        <form method="dialog"><button>Stäng</button></form>
+        <h2 id="helpTitle">Kontroller</h2>
+        <div id="items" hidden></div>
+        <div id="controls">
+          <table>
+            <thead>
+              <tr>
+                <th>Handling</th>
+                <th>Tangentbord</th>
+                <th>Xbox / PS</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <p>
+            Riktning + special ändrar attacken. Håll nedåt och hoppa för att
+            falla igenom. Håll grepp för att fånga kanten.
+          </p>
+          <p>
+            Slå ut motståndaren ur arenan. Vid 100 % kraft kan Bobban hålla in Q
+            och släppa för ett golfslag. Phille dricker öl och slår yxan i
+            marken.
+          </p>
+          <p>Spelare 2 använder handkontroll. Pausa med Esc eller Start.</p>
+        </div>
+        <form method="dialog">
+          <button type="button" id="guide">Föremål</button>
+          <button>Stäng</button>
+        </form>
       </dialog>
       <dialog id="lobby">
         <small>ONLINE · 1 MOT 1</small>

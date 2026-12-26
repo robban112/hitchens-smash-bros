@@ -314,3 +314,40 @@ strong {
 #lobby input::placeholder {
   font-size: 1cqw;
 }
+
+#items:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45cqw;
+  margin: 1cqw 0;
+}
+#items > div {
+  background: #282348;
+  border-radius: 0.5cqw;
+  display: grid;
+  grid-template-columns: 4cqw 1fr;
+  align-content: center;
+  align-items: center;
+  text-align: left;
+  gap: 0.2cqw 0.65cqw;
+  padding: 0.6cqw;
+}
+#items canvas {
+  position: static;
+  width: 4cqw;
+  height: 4cqw;
+  grid-row: span 2;
+}
+#items b {
+  font: 800 1.15cqw system-ui;
+  text-transform: none;
+  color: #ffdd79;
+}
+#items span {
+  font: 500 1cqw system-ui;
+  color: #eee9ff;
+}
+dialog h2 {
+  font-weight: 400;
+  letter-spacing: 0.025em;
+}
