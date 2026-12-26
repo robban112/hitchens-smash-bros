@@ -148,7 +148,15 @@ export class Game {
     if (this.fighters.some((f) => !f.lives)) return;
     this.tick++;
     if (this.tick % 480 === 0) {
-      let [x, , y] = floors[1 + Math.floor(Math.random() * 11)];
+      const visible = floors
+        .slice(1)
+        .filter(([x, , y]) =>
+          this.fighters.some(
+            (f) => Math.abs(f.y - y) < 275 && Math.abs(f.x - x) < 380,
+          ),
+        );
+      const pool = visible.length ? visible : floors.slice(1);
+      let [x, , y] = pool[Math.floor(Math.random() * pool.length)];
       this.drop = [
         x,
         y + 32,
@@ -184,6 +192,11 @@ export class Game {
         0,
         Math.min(100, f.guard + (f.blocking ? -0.36 : 0.24)),
       );
+      if (f.blocking && f.guard === 0) {
+        f.stun = 95;
+        f.blocking = false;
+        this.emit(f, "Sköldbrott!");
+      }
       if (f.hang && (!held("grab") || tap("jump"))) {
         f.hang = 0;
         f.vy = held("jump") ? 14 : -2;
