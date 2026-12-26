@@ -1,6 +1,6 @@
 import { training } from "./training";
 import { rigPose } from "./poses";
-import { capturePortraits, names } from "./roster";
+import { capturePortraits, names, showStats } from "./roster";
 let portraitsReady = false;
 import { lobby } from "./lobby";
 import { Duel } from "./duel";
@@ -61,6 +61,7 @@ const heroes = Array.from(
 );
 function choose(v: number) {
   chosen = (v + heroes.length) % heroes.length;
+  showStats("soloRatings", chosen);
   heroes.forEach((button, i) => button.classList.toggle("on", i === chosen));
 }
 heroes.forEach((b, i) => {

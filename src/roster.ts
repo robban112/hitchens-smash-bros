@@ -1,3 +1,35 @@
+import { heroStats } from "./game";
+export function showStats(id: string, index: number) {
+  const stats = heroStats[index];
+  const values = [
+    ["Vikt", stats.weight, "Hög vikt minskar hur långt du slungas."],
+    ["Hopp", stats.leap, "Högre hopp och dubbelhopp."],
+    ["Fart", stats.mobility, "Hur snabbt du springer."],
+    ["Styrka", stats.strength, "Hur långt du slungar motståndaren."],
+    [
+      "Attacktempo",
+      stats.speed,
+      "Högre tempo ger snabbare attacker och kortare återhämtning.",
+    ],
+  ] as const;
+  const panel = document.getElementById(id)!;
+  panel.innerHTML = values
+    .map(
+      ([label, value, description]) =>
+        '<div title="' +
+        description +
+        '"><span>' +
+        label +
+        '</span><span class="score">' +
+        value +
+        '</span><meter aria-label="' +
+        label +
+        '" min="0" max="10" value="' +
+        value +
+        '"></meter></div>',
+    )
+    .join("");
+}
 const champions = [
   {
     name: "Bobban",
@@ -204,6 +236,7 @@ export function roster(onSelect: () => void) {
     return btn;
   });
   function select(i: number) {
+    showStats("roomRatings", i);
     selected = i;
     cards.forEach((card, j) =>
       card.setAttribute("aria-pressed", String(i === j)),

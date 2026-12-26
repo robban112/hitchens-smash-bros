@@ -15,6 +15,10 @@ try {
   await page.waitForTimeout(500);
   await page.screenshot({ path: "test-results/menu.png" });
   await page.click("#tank");
+  assert.equal(
+    await page.locator("#soloRatings meter").first().getAttribute("value"),
+    "10",
+  );
   await page.click("#start");
   await page.keyboard.down("KeyD");
   await page.waitForTimeout(650);

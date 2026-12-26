@@ -31,6 +31,11 @@ try {
     code = await h.innerText("#roomCode"),
     g = await open(code);
   await g.locator("#roster button").nth(2).click();
+  assert.equal(await g.locator("#roomRatings meter").count(), 5);
+  assert.equal(
+    await g.locator("#roomRatings meter").first().getAttribute("value"),
+    "5",
+  );
   await g.click("#ready");
   await h.waitForSelector("#ready:enabled");
   await h.selectOption("#roomFormat", "2");
