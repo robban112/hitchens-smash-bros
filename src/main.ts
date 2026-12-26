@@ -14,7 +14,7 @@ for (let n = 1; n <= 9; n++) stocks.add(new Option(String(n), String(n)));
 stocks.value = "3";
 document.querySelector("tbody")!.innerHTML = [
   "Rörelse|W A S D|Vänster spak",
-  "Hoppa|Mellanslag|A / ✕",
+  "Hoppa / dubbelhoppa|Mellanslag × 2|A / ✕ × 2",
   "Attack|J|X / □",
   "Special|K|B / ○",
   "Tung attack|L|Y / △",
@@ -58,7 +58,9 @@ function choose(v: boolean) {
 el("tank").onclick = () => choose(true);
 el("rogue").onclick = () => choose(false);
 choose(false);
+let jumpPresses=0
 function event(f: Fighter, t: string) {
+  if(t==="Dubbelhopp"){tone(330,910);return}
   labels.push({ x: f.x, y: f.y + 124, t, ttl: 45 });
   tone(t.startsWith("+") ? 230 : 610, 52);
 }
@@ -72,6 +74,7 @@ function play() {
   menu.hidden = overlay.hidden = true;
   el("help").textContent = "Ⅱ  Paus";
   labels = [];
+  jumpPresses=0
   keys.clear();
   (document.activeElement as HTMLElement)?.blur();
 }
@@ -139,6 +142,7 @@ window.onkeydown = (e) => {
     if (e.code === "Enter" && e.target === document.body) play();
   }
   if (state === "play" && bindings[e.code]) {
+    if(e.code==="Space"&&!e.repeat)jumpPresses=Math.min(2,jumpPresses+1)
     keys.add(bindings[e.code]);
     e.preventDefault();
   }
@@ -210,6 +214,12 @@ async function model(name: string) {
     );
     obj.rotation.y = dir * 0.25;
     obj.rotation.z = f?.roll ? dir * f.roll * 0.52 : f?.stun ? -0.3 * dir : 0;
+    if(f?.flip&&!f.stun){
+      const angle=dir*2*Math.PI*f.flip/22
+      obj.rotation.z=angle
+      obj.position.x+=scale*1.35*Math.sin(angle)
+      obj.position.y+=scale*1.35*(1-Math.cos(angle))
+    }
     get("Arm").rotation.z = f?.blocking
       ? 0.5
       : charging
@@ -370,10 +380,12 @@ function loop(ms: number) {
   while (acc >= 1 / 60) {
     acc -= 1 / 60;
     if (state === "play") {
+      if(jumpPresses){keys.add("jumpPress");jumpPresses--}
       game.step(
         mode.selectedIndex === 4 ? keys : new Set([...keys, ...p]),
         mode.selectedIndex === 4 ? p : undefined,
       );
+      keys.delete("jumpPress")
       labels = labels.filter((l) => --l.ttl > 0);
       if (game.fighters.some((f) => !f.lives)) pause(true);
     }

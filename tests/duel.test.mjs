@@ -59,3 +59,30 @@ test("bot can finish a duel", () => {
   for (let n = 0; n < 3600; n++) g.step(new Set());
   assert.equal(g.fighters[0].lives, 0);
 });
+
+test("both fighters jump again in midair, no third jump until landing", () => {
+  for (const big of [false, true]) {
+    const g = new Game(big),
+      f = g.fighters[0];
+    const step = (...k) => g.step(new Set(k), new Set());
+    step("jump");
+    for (let i = 0; i < 14; i++) step("jump");
+    assert.equal(f.air, 1);
+    step();
+    step("jump");
+    assert.ok(f.vy > 14 && f.flip > 0);
+    step();
+    step("jump");
+    assert.ok(f.vy < 14);
+    for (let i = 0; i < 70; i++) step();
+    assert.equal(f.air, 1);
+  }
+});
+test("jump pressed during the last frames of a windup is buffered", () => {
+  const g = new Game(),
+    f = g.fighters[0];
+  g.step(new Set(["hit"]));
+  g.step(new Set(["jumpPress"]));
+  for (let i = 0; i < 4; i++) g.step(new Set());
+  assert.ok(f.y > 0);
+});

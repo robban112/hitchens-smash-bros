@@ -23,6 +23,8 @@ export function fighter(big: boolean, side: number, lives: number) {
     vy: 0,
     ground: 0,
     air: 1,
+    jumpBuffer: 0,
+    flip: 0,
     damage: 0,
     lives,
     meter: 0,
@@ -197,9 +199,13 @@ export class Game {
         f.blocking = false;
         this.emit(f, "Sköldbrott!");
       }
-      if (f.hang && (!held("grab") || tap("jump"))) {
+      if (tap("jump") || held("jumpPress")) f.jumpBuffer = 8;
+      else if (f.jumpBuffer) f.jumpBuffer--;
+      if (f.flip) f.flip--;
+      if (f.hang && (!held("grab") || f.jumpBuffer)) {
         f.hang = 0;
-        f.vy = held("jump") ? 14 : -2;
+        f.vy = f.jumpBuffer ? 14 : -2;
+        f.jumpBuffer = 0;
       }
       if (free && !f.hang) {
         if (dx && !f.charge) f.dir = dx;
@@ -211,14 +217,19 @@ export class Game {
           f.vx = f.dir * 11;
           f.vy = 0;
         } else if (!f.blocking) {
-          if (tap("jump")) {
+          if (f.jumpBuffer) {
+            f.jumpBuffer = 0;
             if (held("down") && f.ground > 0) {
               f.y -= 5;
               f.vy = -2;
               f.ground = -1;
             } else if (f.ground >= 0 || f.air || f.wings) {
-              if (f.ground < 0) f.air = 0;
-              f.vy = 13;
+              if (f.ground < 0) {
+                f.air = 0;
+                f.flip = 22;
+                this.emit(f, "Dubbelhopp");
+                f.vy = 15;
+              } else f.vy = 13;
               f.ground = -1;
             }
           }
@@ -360,6 +371,7 @@ export class Game {
             f.vy = 0;
             f.ground = j;
             f.air = 1;
+            f.flip = 0;
             f.used = false;
           } else if (
             !f.stun &&
