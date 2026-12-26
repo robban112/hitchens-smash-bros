@@ -2,14 +2,15 @@ const champions = [
   {
     name: "Bobban",
     role: "Skurk",
-    style: "Snabb och lätt. Håll dig nära och kedja ihop fyra dolkhugg.",
+    style: "Lönnmördare · Gör 20 % mer skada bakifrån.",
     moves: [
       [
         "J × 4",
         "Dolkserie",
         "Hugg, omvänt hugg, stöt och en snurr som slungar iväg fienden.",
       ],
-      ["K", "Virveldans", "Snurra med dolken och träffa på båda sidor."],
+      ["L", "Krysshugg", "Dra bak båda dolkarna och skär ett kryss."],
+      ["K", "Virveldans", "Snurra med dolkarna och träffa på båda sidor."],
       ["A/D + K", "Skuggrusning", "Kasta dig framåt och hugg i farten."],
       [
         "W + K",
@@ -27,13 +28,10 @@ const champions = [
   {
     name: "Phille",
     role: "Krigare",
-    style: "Tung och stark. Utnyttja yxans räckvidd och tajma dina slag.",
+    style: "Ölmage · Ju mer skada du tar, desto mindre knuffas du.",
     moves: [
-      [
-        "J × 3",
-        "Yxserie",
-        "Svep, lyft och avsluta med ett tungt hugg ovanifrån.",
-      ],
+      ["J × 3", "Yxserie", "Svep, slå tillbaka och stöt med skaftet."],
+      ["L", "Jordskalv", "Höj yxan med båda händerna och krossa marken."],
       ["K", "Yxvirvel", "Svinga yxan i en cirkel och träffa på båda sidor."],
       [
         "A/D + K",
@@ -52,30 +50,52 @@ const champions = [
   {
     name: "Bobbo",
     role: "Magiker",
-    style: "Håll avstånd med arkan magi och blinka förbi fienden.",
+    style: "Arkan resonans · Var tredje magiska träff gör 50 % mer skada.",
     moves: [
-      ["J × 3", "Stavserie", "Stöt, lyft och slå undan med staven."],
+      ["J × 3", "Pulser", "En handpuls, en stavblixt och en växande våg."],
+      ["L", "Stjärnhammare", "Kalla ner en hammare av magi framför dig."],
       ["K", "Arkan blixt", "Skjut ett klot av arkan energi rakt fram."],
       ["A/D + K", "Blinkning", "Teleportera dig ett kort steg och slå till."],
       ["W + K", "Stjärnsprång", "Stig uppåt med en virvel av magi."],
       ["S + K", "Arkan barriär", "Bli osårbar i en halv sekund."],
-      ["Q", "Brb vänta", "Skapa en stor nova som slungar bort fiender."],
+      [
+        "Q",
+        "Brb vänta",
+        "Frys tiden kort och slunga bort fiender med en nova.",
+      ],
     ],
   },
   {
     name: "Thiccel",
     role: "Hamnskiftare",
-    style: "Jaga som panter. Håll hopp som uggla för att glidflyga.",
+    style: "Rovdjursinstinkt · Gör 30 % mer skada när du faller ovanifrån.",
     moves: [
-      ["J × 3", "Kloserie", "Två snabba riv följt av ett lyft."],
+      [
+        "J × 3",
+        "Jaktserie",
+        "Riv två gånger och bit, eller slå med vingar och klor.",
+      ],
+      [
+        "L",
+        "Käftsmäll / Vindstöt",
+        "Bit hårt på nära håll eller blås bort fienden på avstånd.",
+      ],
       [
         "K",
         "Rivstorm / Fjäder",
         "Riv runt dig som panter eller skjut en fjäder som uggla.",
       ],
-      ["A/D + K", "Jakt", "Kasta dig framåt. Ugglan flyger längre."],
+      [
+        "A/D + K",
+        "Jakt / Störtdykning",
+        "Hoppa i en båge som panter eller dyk som uggla.",
+      ],
       ["W + K", "Vildsprång", "Hoppa uppåt och slå undan fienden."],
-      ["S + K", "Byt form", "Växla mellan panter och uggla var 1,5 sekund."],
+      [
+        "S + K",
+        "Byt form",
+        "Byt var 1,5 sekund. Håll hopp som uggla för att glida.",
+      ],
       ["Q", "Månförmörkelse", "Utlös en kraftig stötvåg runt dig."],
     ],
   },

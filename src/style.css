@@ -527,3 +527,8 @@ dialog h2 {
 .matchSetup {
   margin-top: 0.25cqw;
 }
+
+#details .ability {
+  margin-top: 0.39cqw;
+  padding-top: 0.39cqw;
+}
