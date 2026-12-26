@@ -7,7 +7,8 @@ An original Swedish-language platform fighter. This first playtest features Bobb
 Select a fighter, starting lives and a bot difficulty. For local two-player play, choose **Spelare 2** and connect a controller for the second player. Solo players can use either input. Online lobbies are outside this first test.
 
 - Move with WASD, jump with Space, drop with S + Space and grab a ledge with U.
-- J attacks, K uses a special, L charges up a heavy strike. Try W + K to recover, S + K for smoke or healing, and a horizontal direction + K to dash.
+- Tap J (Xbox X or PlayStation Square) for each light strike. Bobban cuts, reverses, stabs and spins. Phille sweeps, lifts and chops. The dots show progress. Queue one follow-up during a swing or tap within 0.35 seconds of its recovery. Being staggered resets the chain.
+- K uses a special, L starts a heavy strike. Try W + K to recover, S + K for smoke or healing, and a horizontal direction + K to dash.
 - Hold Shift to block. E dodges. U grabs. I throws a picked-up barrel.
 - At full yellow charge, hold and release Q for Bobban's golf swing or press Q for Phille's beer slam.
 - Esc pauses. Choose **Kontroller** in the menu for controller mappings.

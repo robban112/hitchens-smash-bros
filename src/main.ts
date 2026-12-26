@@ -2,7 +2,8 @@ import { Bursts, spell } from "./effects";
 import "./style.css";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { Game, floors, items, type Fighter } from "./game";
+import { Game, floors, items, lightMoves, type Fighter } from "./game";
+import { animateLight } from "./weapon";
 import { arena, fx as c, bg, rect, text, oval, platform } from "./arena";
 const el = (s: string) => document.getElementById(s)!;
 const dialog = document.querySelector("dialog")!;
@@ -16,7 +17,7 @@ stocks.value = "3";
 document.querySelector("tbody")!.innerHTML = [
   "Rörelse|W A S D|Vänster spak",
   "Hoppa / dubbelhoppa|Mellanslag × 2|A / ✕ × 2",
-  "Attack|J|X / □",
+  "Lätt attack · tryck i följd|J|X / □",
   "Special|K|B / ○",
   "Tung attack|L|Y / △",
   "Sköld|Skift|LT / L2",
@@ -59,7 +60,8 @@ function choose(v: boolean) {
 el("tank").onclick = () => choose(true);
 el("rogue").onclick = () => choose(false);
 choose(false);
-let jumpPresses = 0;
+let jumpPresses = 0,
+  lightPresses = 0;
 const bursts = new Bursts();
 function event(f: Fighter, t: string) {
   if (t === "Utslagen!" || t === "Dubbelhopp" || t.startsWith("+"))
@@ -92,12 +94,14 @@ function play() {
   labels = [];
   bursts.list = [];
   jumpPresses = 0;
+  lightPresses = 0;
   keys.clear();
   (document.activeElement as HTMLElement)?.blur();
 }
 function pause(over = false) {
   if (state !== "play") return;
   state = over ? "over" : "paused";
+  jumpPresses = lightPresses = 0;
   keys.clear();
   overlay.hidden = false;
   el("resume").hidden = over;
@@ -159,6 +163,8 @@ window.onkeydown = (e) => {
     if (e.code === "Enter" && e.target === document.body) play();
   }
   if (state === "play" && bindings[e.code]) {
+    if (e.code === "KeyJ" && !e.repeat)
+      lightPresses = Math.min(2, lightPresses + 1);
     if (e.code === "Space" && !e.repeat)
       jumpPresses = Math.min(2, jumpPresses + 1);
     keys.add(bindings[e.code]);
@@ -219,6 +225,7 @@ async function model(name: string) {
   const obj = (await loader.loadAsync("/" + name + ".glb")).scene;
   scene.add(obj);
   let get = (id: string) => obj.getObjectByName(name + id)!;
+  const shoulder = get("Arm").position.clone();
   return (x: number, y: number, scale: number, dir: number, f?: Fighter) => {
     let walk = f && Math.abs(f.vx) > 1 ? Math.sin(clock * 15) * 0.64 : 0;
     let a = f?.action,
@@ -252,6 +259,8 @@ async function model(name: string) {
             ? 1.2
             : -0.89
           : -0.18 + walk * 0.35;
+    get("Arm").position.copy(shoulder);
+    get("Head").rotation.x = 0;
     get("Weapon").rotation.z = f?.anim && !f.wind ? -0.7 : -0.42;
     get("Alt").rotation.z = a === "golf" && !charging ? -0.7 : -0.25;
     get("Weapon").visible = !alt;
@@ -260,7 +269,9 @@ async function model(name: string) {
     get("L").rotation.x = walk;
     get("R").rotation.x = -walk;
     get("Head").rotation.y = 0.06 * Math.sin(clock * 3);
-    if (f?.anim && !f.flip) {
+    if (f?.anim && a === "hit") {
+      animateLight(obj, get, shoulder, f, dir);
+    } else if (f?.anim && !f.flip) {
       const progress = f.wind ? 0 : 1 - f.anim / 10;
       const drinking = f.big && (a === "down" || a === "beer");
       if (a === "special" || a === "rise")
@@ -276,10 +287,6 @@ async function model(name: string) {
       if (a === "heavy" || a === "beer" || a === "golf")
         obj.rotation.z =
           dir * (f.wind ? 0.32 : -0.47 * Math.sin(progress * Math.PI));
-      if (a === "hit")
-        get("Arm").rotation.z = f.wind
-          ? 1.27
-          : 1.27 - 2.24 * Math.sin(progress * 3);
     } else get("Head").rotation.x = 0;
     obj.visible =
       f?.lives !== 0 && !(f?.ghost && Math.floor(clock * 10) % 6 !== 0);
@@ -332,7 +339,21 @@ function draw() {
         c.lineWidth = 3;
         c.stroke();
       }
-      spell(f, x, y, zoom * size, game.tick);
+      if (f.action !== "hit" || f.charge)
+        spell(f, x, y, zoom * size, game.tick);
+      if (f.action === "hit" && (f.anim || f.lightWindow)) {
+        const total = lightMoves(f.big).length;
+        for (let j = 0; j < total; j++)
+          rect(
+            c,
+            x + (j - total / 2) * 17,
+            y + 8,
+            14,
+            5,
+            j <= f.lightIndex ? clr : "#21162e",
+            2,
+          );
+      }
       if (f.stun) {
         const top = y - zoom * 96 * size;
         const width = 64 * zoom;
@@ -442,11 +463,16 @@ function loop(ms: number) {
         keys.add("jumpPress");
         jumpPresses--;
       }
+      if (lightPresses) {
+        keys.add("hitPress");
+        lightPresses--;
+      }
       game.step(
         mode.selectedIndex === 4 ? keys : new Set([...keys, ...p]),
         mode.selectedIndex === 4 ? p : undefined,
       );
       keys.delete("jumpPress");
+      keys.delete("hitPress");
       labels = labels.filter((l) => --l.ttl > 0);
       bursts.tick();
       if (
