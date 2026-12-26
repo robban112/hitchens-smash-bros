@@ -1,5 +1,5 @@
 import { fx as c, oval, text } from "./arena";
-import type { Fighter } from "./game";
+import { bounds, type Fighter } from "./game";
 const tau = 2 * Math.PI;
 function shard(
   x: number,
@@ -57,13 +57,17 @@ export class Bursts {
         y = Y(b.y) - (jump ? 0 : 45 * zoom);
       if (ko) {
         x =
-          Math.abs(b.x) > 815
+          Math.abs(b.x) > bounds.side
             ? b.x < 0
               ? 140
               : 1460
             : Math.max(160, Math.min(1440, x));
         y =
-          b.y < -195 ? 735 : b.y > 915 ? 183 : Math.max(194, Math.min(710, y));
+          b.y < bounds.bottom
+            ? 735
+            : b.y > bounds.top
+              ? 183
+              : Math.max(194, Math.min(710, y));
       }
       c.save();
       c.translate(x, y);
@@ -72,9 +76,9 @@ export class Bursts {
       if (jump) c.scale(zoom, 0.32 * zoom);
       if (ko) {
         let angle =
-          b.y < -195
+          b.y < bounds.bottom
             ? Math.PI / 2
-            : b.y > 915
+            : b.y > bounds.top
               ? -Math.PI / 2
               : b.x > 0
                 ? 0

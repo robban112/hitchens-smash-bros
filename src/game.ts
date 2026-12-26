@@ -1,3 +1,4 @@
+export const bounds = { side: 1100, bottom: -410, top: 1110 };
 export const floors = [
   [0, 1100, 0],
   [-380, 210, 119],
@@ -60,6 +61,7 @@ export function fighter(big: boolean, side: number, lives: number) {
     vy: 0,
     ground: 0,
     air: 1,
+    rose: false,
     jumpBuffer: 0,
     flip: 0,
     damage: 0,
@@ -283,7 +285,8 @@ export class Game {
         this.stagger(f, 95);
         this.emit(f, "Sköldbrott!");
       }
-      if (tap("jump") || held("jumpPress")) f.jumpBuffer = 8;
+      const offstage = Math.abs(f.x) > floors[0][1] / 2 || f.y < 0;
+      if (tap("jump") || held("jumpPress")) f.jumpBuffer = offstage ? 15 : 8;
       else if (f.jumpBuffer) f.jumpBuffer--;
       if (f.flip) f.flip--;
       if (f.hang && (!held("grab") || f.jumpBuffer)) {
@@ -313,7 +316,11 @@ export class Game {
                 f.air = 0;
                 f.flip = 22;
                 this.emit(f, "Dubbelhopp");
-                f.vy = 15;
+                f.vy = offstage ? 19 : 15;
+                if (offstage && f.move === "dash") {
+                  f.anim = 0;
+                  f.move = "";
+                }
               } else {
                 f.vy = 13;
                 this.sound(f, "jump");
@@ -350,8 +357,7 @@ export class Game {
               move = "upper";
             else if (f.queuedLight) move = "hit";
             if (move) {
-              if (move === "rise" && f.action === "rise" && f.ground < 0)
-                move = "";
+              if (move === "rise" && f.rose && f.ground < 0) move = "";
               if (move) {
                 let ult = move === "beer" || move === "golf";
                 if (ult) f.meter = 0;
@@ -392,7 +398,8 @@ export class Game {
                 } else f.lightWindow = 0;
                 if (move === "beer") this.emit(f, "100%!!");
                 if (move === "rise") {
-                  f.vy = 16;
+                  f.rose = true;
+                  f.vy = offstage ? 20 : 16;
                   f.ground = -1;
                 }
                 if (move === "dash") f.vx = f.dir * (f.big ? 11 : 16);
@@ -405,9 +412,12 @@ export class Game {
             }
           }
         }
-        if ((!f.roll && f.move !== "dash") || (!f.roll && !f.anim))
+        const returning = offstage && dx * f.x < 0;
+        if (!f.roll && (f.move !== "dash" || !f.anim))
           f.vx +=
-            (dx * (f.big ? 4.6 : 6.7) * (f.blocking || f.charge ? 0.23 : 1) -
+            (dx *
+              (returning ? (f.big ? 8 : 9) : f.big ? 4.6 : 6.7) *
+              (f.blocking || f.charge ? 0.23 : 1) -
               f.vx) *
             0.58;
       }
@@ -512,6 +522,7 @@ export class Game {
             f.y = y;
             f.vy = 0;
             f.ground = j;
+            f.rose = false;
             f.air = 1;
             f.flip = 0;
             f.used = false;
@@ -526,6 +537,7 @@ export class Game {
             f.vy < 0
           ) {
             f.hang = 1;
+            f.rose = false;
             f.y = y - 49;
             f.vy = f.vx = 0;
             f.air = 1;
@@ -572,7 +584,11 @@ export class Game {
             f.lives++;
         }
       }
-      if (Math.abs(f.x) > 815 || f.y < -195 || f.y > 915) {
+      if (
+        Math.abs(f.x) > bounds.side ||
+        f.y < bounds.bottom ||
+        f.y > bounds.top
+      ) {
         this.emit(f, "Utslagen!");
         Object.assign(f, fighter(f.big, i ? 1 : -1, f.lives - 1), {
           meter: f.meter,
@@ -587,7 +603,7 @@ export class Game {
         this.hit(s.f, o, 22, 17);
         return false;
       }
-      return Math.abs(s.x) < 820;
+      return Math.abs(s.x) < bounds.side;
     });
   }
 }

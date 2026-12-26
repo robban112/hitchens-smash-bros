@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, floors } from "../src/game.ts";
+import { Game, floors, bounds } from "../src/game.ts";
 test("jump and drop through elevated platforms", () => {
   const g = new Game(),
     f = g.fighters[0];
@@ -20,7 +20,7 @@ test("ringout preserves charge, reset damage and ends last stock", () => {
   f.meter = 100;
   f.damage = 77;
   for (let n of [1, 0]) {
-    f.x = 900;
+    f.x = bounds.side + 1;
     g.step(new Set());
     assert.equal(f.lives, n);
     assert.equal(f.meter, 100);
@@ -202,4 +202,42 @@ test("a missed swing, a clean hit and a shield clash have distinct audio cues", 
       );
     assert.deepEqual(cues, result === "miss" ? ["swing"] : ["swing", result]);
   }
+});
+
+test("both fighters can jump back from beyond the old side and lower limits", () => {
+  for (const big of [false, true])
+    for (const side of [-1, 1]) {
+      const g = new Game(big),
+        f = g.fighters[0];
+      Object.assign(f, {
+        x: side * 870,
+        y: -225,
+        ground: -1,
+        vy: -15,
+        vx: side * 6,
+      });
+      for (let i = 0; i < 80 && f.ground < 0; i++) {
+        const keys = new Set([side < 0 ? "right" : "left"]);
+        if (!i) keys.add("jump");
+        g.step(keys, new Set());
+      }
+      assert.equal(f.lives, 3);
+      assert.equal(f.ground, 0);
+    }
+});
+test("a recovery special can follow an air jump from deep below the arena", () => {
+  const g = new Game(true),
+    f = g.fighters[0];
+  Object.assign(f, { x: 950, y: -380, ground: -1, vy: -16 });
+  for (let i = 0; i < 120 && f.ground < 0; i++) {
+    const keys = new Set(["left"]);
+    if (!i) keys.add("jump");
+    if (i === 32) {
+      keys.add("up");
+      keys.add("special");
+    }
+    g.step(keys, new Set());
+  }
+  assert.equal(f.lives, 3);
+  assert.ok(f.ground >= 0 && f.y === floors[f.ground][2]);
 });
