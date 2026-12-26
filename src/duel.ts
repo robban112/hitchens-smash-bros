@@ -11,20 +11,28 @@ type Snapshot = {
   signals: Signal[];
 };
 
+export interface Session {
+  host: boolean;
+  local: number;
+  links: Map<number, Room>;
+  send: (message: unknown, optional?: boolean) => void;
+}
 export class Duel {
   private signals: Signal[] = [];
-  private remote = new Set<string>();
-  private presses = new Set<string>();
+  private inputs = new Map<
+    number,
+    { keys: Set<string>; presses: Set<string>; time: number }
+  >();
   private lastKeys = "";
   private lastTime = 0;
   constructor(
     private game: Game,
-    private room: Room,
+    private room: Session,
     private event: (f: Fighter, t: string) => void,
   ) {
     if (room.host) {
       const relay = (f: Fighter, t: string, sound: boolean) => {
-        if (room.connected)
+        if (room.links.size)
           this.signals.push([game.fighters.indexOf(f), t, sound, f.x, f.y]);
         if (sound) cue(f, t);
         else event(f, t);
@@ -33,22 +41,33 @@ export class Duel {
       game.sound = (f, t) => relay(f, t, true);
     }
   }
-  receive(m: any) {
+  receive(m: any, index: number) {
     const g = this.game;
     if (this.room.host) {
       if (m.type === "forfeit") {
-        g.fighters[1].lives = 0;
+        g.fighters[index].lives = 0;
+        this.inputs.delete(index);
         return;
       }
       if (m.type !== "input" || !Array.isArray(m.keys) || m.keys.length > 22)
         return;
-      const next = new Set<string>(m.keys);
-      for (const key of next) if (!this.remote.has(key)) this.presses.add(key);
-      this.remote = next;
-      this.lastTime = performance.now();
+      const current = this.inputs.get(index) ?? {
+        keys: new Set<string>(),
+        presses: new Set<string>(),
+        time: 0,
+      };
+      const keys = new Set<string>(m.keys);
+      for (const key of keys)
+        if (!current.keys.has(key)) current.presses.add(key);
+      this.inputs.set(index, {
+        keys,
+        presses: current.presses,
+        time: performance.now(),
+      });
     } else if (m.type === "frame" && m.tick >= g.tick) {
       const s = m as Snapshot;
-      if (s.fighters?.length !== 2 || !Array.isArray(s.signals)) return;
+      if (s.fighters?.length !== g.fighters.length || !Array.isArray(s.signals))
+        return;
       g.tick = s.tick;
       g.fighters = s.fighters;
       g.drop = s.drop;
@@ -73,16 +92,17 @@ export class Duel {
       }
       return;
     }
-    if (now - this.lastTime > 600) this.remote.clear();
-    g.step(
-      local,
-      this.room.connected
-        ? new Set([...this.remote, ...this.presses])
-        : undefined,
-    );
-    this.presses.clear();
-    if (!this.room.connected) return;
-    const over = g.fighters.some((f) => !f.lives);
+    const inputs = g.fighters.map((_, i) => {
+      if (!i) return local;
+      if (!this.room.links.get(i)?.connected) return undefined;
+      const state = this.inputs.get(i);
+      if (!state || now - state.time > 600) return new Set<string>();
+      const keys = new Set([...state.keys, ...state.presses]);
+      state.presses.clear();
+      return keys;
+    });
+    g.advance(inputs);
+    const over = g.over;
     if (g.tick % 2 === 0 || this.signals.length || over) {
       const frame = {
         type: "frame",

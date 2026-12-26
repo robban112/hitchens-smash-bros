@@ -1,5 +1,8 @@
 import { Room } from "./network";
+import type { Session } from "./duel";
+import type { Seat } from "./game";
 import { resumeSound } from "./audio";
+import { roster, names } from "./roster";
 const btn = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const field = (id: string) => document.getElementById(id) as HTMLSelectElement;
 const panel = document.getElementById("lobby") as HTMLDialogElement;
@@ -7,59 +10,31 @@ const code = document.getElementById("code") as HTMLInputElement;
 const count = field("count"),
   ready = btn("ready"),
   status = btn("status");
-import { roster, names as roles } from "./roster";
-const validHero = (i: number) => (Number.isInteger(i) && roles[i] ? i : 0);
-const normalize = (s: string) => s.toUpperCase().replace(/\s/g, "");
+const seatName = (i: number) => (i % 2 ? "R" : "B") + (Math.floor(i / 2) + 1);
 export function lobby(
-  start: (a: number, b: number, lives: number) => void,
+  start: (seats: Seat[], lives: number) => void,
   home: () => void,
-  packet: (msg: any) => void,
+  packet: (msg: any, index: number) => void,
 ) {
-  let room: Room | undefined,
-    guestReady = false,
-    other = 0,
-    active = false;
-  let deadline = 0,
-    expiry = 0;
+  let waitingForHost = false,
+    room: Session | undefined,
+    active = false,
+    seats: Seat[] = [],
+    locked = false,
+    abilities = false;
+  const deadlines = new Map<number, number>(),
+    timers = new Map<number, number>(),
+    errors = new Map<number, string>();
   const pick = roster(sync);
   count.innerHTML = field("stocks").innerHTML;
-  function refresh() {
-    if (!room) return;
-    const host = room.host;
-    ready.disabled = !room.connected || (host && !guestReady);
-    ready.textContent = host
-      ? "Starta duell"
-      : guestReady
-        ? "Ångra redo"
-        : "Redo";
-    pick.disabled = !host && guestReady;
-    count.disabled = !host;
-    if (room.connected)
-      status.textContent = host
-        ? guestReady
-          ? "Din vän är redo. Starta när du vill."
-          : "Väntar på att din vän ska bli redo."
-        : guestReady
-          ? "Väntar på att värden ska starta."
-          : "Välj hjälte och tryck på Redo.";
-    btn("peer").textContent = room.connected
-      ? "Motståndare: " + roles[other] + (host && guestReady ? " • Redo" : "")
-      : "";
-  }
-  function sync() {
-    room?.send({
-      type: "pick",
-      hero: pick.selectedIndex,
-      lives: +count.value,
-      ready: guestReady,
-    });
-    refresh();
-  }
   function reset() {
-    clearTimeout(expiry);
-    deadline = 0;
-    guestReady = false;
+    for (const timer of timers.values()) clearTimeout(timer);
+    waitingForHost = false;
+    timers.clear();
+    deadlines.clear();
+    locked = false;
     active = false;
+    for (const s of seats) s.ready = false;
   }
   function show() {
     home();
@@ -68,122 +43,335 @@ export function lobby(
     if (!panel.open) panel.showModal();
     refresh();
   }
-  function begin() {
-    if (!room) return;
-    const a = room.host ? pick.selectedIndex : other,
-      b = room.host ? other : pick.selectedIndex;
-    if (room.host) room.send({ type: "start", a, b, lives: +count.value });
-    reset();
-    active = true;
-    panel.close();
-    start(a, b, +count.value);
+  function copy(i: number, button: HTMLButtonElement) {
+    const id = room?.links.get(i)?.code;
+    if (!id) return;
+    const url = location.origin + location.pathname + "#rum=" + id;
+    navigator.clipboard
+      .writeText(url)
+      .then(() => {
+        const label = button.textContent;
+        button.textContent = "Kopierad!";
+        setTimeout(() => (button.textContent = label), 1500);
+      })
+      .catch(() => (status.textContent = url));
   }
-  function receive(m: any) {
-    if (!room || !m || typeof m !== "object") return;
-    if (m.type === "pick" && !active) {
-      other = validHero(m.hero);
-      if (room.host) guestReady = m.ready === true;
-      else if (Number.isInteger(m.lives) && m.lives >= 1 && m.lives <= 9)
-        count.value = String(m.lives);
-      refresh();
-    } else if (
-      m.type === "start" &&
-      !room.host &&
-      Number.isInteger(m.lives) &&
-      m.lives >= 1 &&
-      m.lives <= 9
-    ) {
-      other = validHero(m.a);
-      pick.selectedIndex = validHero(m.b);
-      count.value = String(m.lives);
-      begin();
-    } else if (m.type === "lobby") {
-      back(false);
-    } else if (active) packet(m);
+  function teamRows() {
+    const list = btn("teams");
+    list.replaceChildren();
+    for (const team of [0, 1]) {
+      const heading = document.createElement("h3");
+      heading.textContent = team ? "Rött lag" : "Blått lag";
+      list.append(heading);
+      seats.forEach((s, i) => {
+        if (i % 2 !== team) return;
+        const row = document.createElement("div");
+        row.className = "seat " + (team ? "red" : "blue");
+        row.dataset.seat = String(i);
+        const mine = i === room!.local;
+        function label(value: string) {
+          const span = document.createElement("span");
+          span.textContent = value;
+          row.append(span);
+        }
+        function select(
+          title: string,
+          options: string[],
+          value: number,
+          change: (v: number) => void,
+        ) {
+          const el = document.createElement("select");
+          el.setAttribute("aria-label", seatName(i) + " " + title);
+          options.forEach((o) => el.add(new Option(o)));
+          el.selectedIndex = value;
+          el.onchange = () => change(el.selectedIndex);
+          row.append(el);
+        }
+        label(seatName(i));
+        if (room!.host && i && !s.connected) {
+          select("spelartyp", ["Spelare", "Dator"], +s.cpu, (v) => {
+            s.cpu = !!v;
+            errors.delete(i);
+            if (s.cpu) {
+              room!.links.get(i)?.close();
+              room!.links.delete(i);
+            } else link(i);
+            sync();
+          });
+        } else label(mine ? "Du" : !i ? "Värd" : s.cpu ? "Dator" : "Spelare");
+        if (s.cpu && room!.host) {
+          select("hjälte", names, s.hero, (v) => {
+            s.hero = v;
+            sync();
+          });
+          select("nivå", ["Lätt", "Medel", "Svår", "Expert"], s.level, (v) => {
+            s.level = v;
+            sync();
+          });
+        } else if (!s.connected && !s.cpu && room!.host) {
+          const channel = room!.links.get(i);
+          label(channel?.code || "Skapar …");
+          const button = document.createElement("button");
+          button.textContent = errors.has(i) ? "Försök igen" : "Kopiera länk";
+          button.disabled = !channel?.code && !errors.has(i);
+          button.onclick = () => (errors.has(i) ? connect(i) : copy(i, button));
+          row.append(button);
+        } else {
+          label(s.cpu || s.connected ? names[s.hero] : "Ledig");
+          label(
+            s.cpu
+              ? ["Lätt", "Medel", "Svår", "Expert"][s.level]
+              : !s.connected
+                ? "Väntar"
+                : !i || s.ready
+                  ? "✓ Redo"
+                  : "Väljer",
+          );
+        }
+        list.append(row);
+      });
+    }
   }
-  function info(msg: string) {
-    status.textContent = msg;
-    btn("invite").hidden = !room?.code;
-    btn("roomCode").textContent = room?.code ?? "";
-    btn("retry").hidden = msg.includes("…") || !!room?.connected;
+  function refresh() {
+    if (!room || active) return;
+    const host = room.host,
+      team = seats.length > 2,
+      guest = room.links.get(0);
+    const allowed = host
+      ? seats.slice(1).every((s) => s.cpu || (s.connected && s.ready))
+      : !!guest?.connected && room.local > 0;
+    ready.disabled = !allowed || waitingForHost;
+    ready.textContent = host
+      ? team
+        ? "Starta match"
+        : "Starta duell"
+      : locked
+        ? "Ångra redo"
+        : "Redo";
+    pick.disabled = locked || waitingForHost;
+    count.disabled = !host;
+    btn("teamPanel").hidden = !team || abilities;
+    btn("details").hidden = team && !abilities;
+    btn("toggleTeams").hidden = !team;
+    btn("toggleTeams").textContent = abilities ? "Visa lag" : "Förmågor";
+    const invite = room.links.get(host ? 1 : 0)?.code;
+    btn("invite").hidden = team || !invite;
+    btn("roomCode").textContent = invite || "";
+    btn("retry").hidden = (team && host) || !errors.size;
+    const peer = seats[host ? 1 : 0];
+    btn("peer").textContent = team
+      ? seats.length / 2 +
+        " mot " +
+        seats.length / 2 +
+        " · Du är " +
+        seatName(room.local)
+      : peer?.connected
+        ? "Motståndare: " +
+          names[peer.hero] +
+          (host && peer.ready ? " • Redo" : "")
+        : "";
+    if (team) teamRows();
+    status.textContent = waitingForHost
+      ? "Väntar på att värden återvänder till lobbyn."
+      : (errors.values().next().value ??
+        (host
+          ? allowed
+            ? "Alla är redo."
+            : seats.some((s, i) => i && !s.cpu && !s.connected)
+              ? team
+                ? "Dela en egen länk per spelare eller välj Dator."
+                : "Dela länken med din vän."
+              : "Väntar på spelare som väljer hjälte."
+          : !guest?.connected
+            ? "Ansluter …"
+            : locked
+              ? "Väntar på värden."
+              : "Välj hjälte och tryck på Redo."));
+  }
+  function sendState(i: number, type = "state") {
+    room!.links.get(i)?.send({ type, seats, index: i, lives: +count.value });
+  }
+  function sync() {
+    if (!room || active) return;
+    if (room.host) {
+      seats[0].hero = pick.selectedIndex;
+      for (const i of room.links.keys()) sendState(i);
+    } else room.send({ type: "pick", hero: pick.selectedIndex, ready: locked });
     refresh();
   }
-  function connect() {
+  function begin() {
     if (!room) return;
-    info("Ansluter …");
-    void room.connect(room.code, !!deadline);
+    if (room.host) for (const i of room.links.keys()) sendState(i, "start");
+    active = true;
+    panel.close();
+    start(
+      seats.map((s) => ({ ...s })),
+      +count.value,
+    );
   }
-  function open() {
-    if (!room) return;
-    if (room.host && deadline) {
-      clearTimeout(expiry);
-      deadline = 0;
-      room.send({
-        type: "start",
-        a: pick.selectedIndex,
-        b: other,
-        lives: +count.value,
-      });
-    } else if (room.host && active) {
-      back();
-    } else {
-      info(
-        room.host
-          ? "Ansluten. Vänta tills din vän är redo."
-          : "Ansluten. Välj hjälte och tryck på Redo.",
-      );
-      sync();
-    }
-  }
-  function lost() {
-    if (!room) return;
-    if (room.host && active) {
-      deadline = Date.now() + 30000;
-      connect();
-      expiry = window.setTimeout(() => {
-        if (deadline) {
-          deadline = 0;
-          packet({ type: "forfeit" });
+  function receive(i: number, m: any) {
+    if (!room || !m || typeof m !== "object") return;
+    if (room.host) {
+      if (
+        !active &&
+        m.type === "pick" &&
+        Number.isInteger(m.hero) &&
+        names[m.hero]
+      ) {
+        seats[i].hero = m.hero;
+        seats[i].ready = m.ready === true;
+        sync();
+      } else if (active && m.type === "input") packet(m, i);
+      else if (active && m.type === "lobby" && seats.length === 2) back();
+    } else if (m.type === "state" || m.type === "start") {
+      if (
+        !Array.isArray(m.seats) ||
+        ![2, 4, 6].includes(m.seats.length) ||
+        !Number.isInteger(m.index) ||
+        m.index < 1 ||
+        m.index >= m.seats.length ||
+        !m.seats.every(
+          (s: Seat) => Number.isInteger(s.hero) && names[s.hero],
+        ) ||
+        !Number.isInteger(m.lives) ||
+        m.lives < 1 ||
+        m.lives > 9
+      )
+        return;
+      room.local = m.index;
+      seats = m.seats;
+      count.value = String(m.lives);
+      if (m.type === "start") {
+        pick.selectedIndex = seats[m.index].hero;
+        begin();
+      } else {
+        if (active) {
+          reset();
+          show();
         }
-      }, 30000);
-    } else {
-      const wasHost = room.host;
-      reset();
-      show();
-      if (wasHost) connect();
-      else info("Anslutningen bröts. Försök igen om några sekunder.");
+        waitingForHost = false;
+        refresh();
+      }
+    } else if (active && m.type === "frame") packet(m, i);
+  }
+  function connect(i: number) {
+    if (room!.host && errors.has(i)) {
+      room!.links.get(i)?.close();
+      errors.delete(i);
+      link(i);
+      return;
     }
+    errors.delete(i);
+    const channel = room!.links.get(i)!;
+    void channel.connect(channel.code, deadlines.has(i));
+    refresh();
+  }
+  function link(i: number, id = "") {
+    const channel: Room = new Room(
+      room!.host,
+      (msg) => {
+        if (!msg.includes("…")) errors.set(i, msg);
+        refresh();
+      },
+      () => {
+        errors.delete(i);
+        if (room!.host) {
+          seats[i].connected = true;
+          clearTimeout(timers.get(i));
+          deadlines.delete(i);
+          if (active) {
+            sendState(i, "start");
+            return;
+          }
+        }
+        sync();
+      },
+      () => {
+        if (!room) return;
+        if (!room.host) {
+          reset();
+          seats[0].connected = false;
+          errors.set(i, "Anslutningen bröts. Försök igen om några sekunder.");
+          show();
+          return;
+        }
+        seats[i].connected = false;
+        seats[i].ready = false;
+        if (active) {
+          deadlines.set(i, Date.now() + 30000);
+          timers.set(
+            i,
+            window.setTimeout(() => {
+              deadlines.delete(i);
+              packet({ type: "forfeit" }, i);
+              channel.close();
+              room?.links.delete(i);
+            }, 30000),
+          );
+        }
+        connect(i);
+        sync();
+      },
+      (m) => receive(i, m),
+    );
+    channel.code = id;
+    room!.links.set(i, channel);
+    connect(i);
   }
   function enter(host: boolean) {
-    if (!host && !/^[A-F0-9]{12}$/.test(normalize(code.value))) {
+    const id = code.value.toUpperCase().replace(/\s/g, "");
+    if (!host && !/^[A-F0-9]{12}$/.test(id)) {
       status.textContent = "Ange koden med 12 tecken.";
       return;
     }
     resumeSound();
     reset();
-    room = new Room(host, info, open, lost, receive);
-    if (!host) room.code = normalize(code.value);
+    errors.clear();
+    abilities = false;
+    const links = new Map<number, Room>();
+    room = {
+      host,
+      links,
+      local: host ? 0 : -1,
+      send: (m, optional) => links.forEach((l) => l.send(m, optional)),
+    };
+    const size = host ? +field("format").value : 1;
+    seats = Array.from({ length: size * 2 }, (_, i) => ({
+      hero: i ? i % 4 : pick.selectedIndex,
+      cpu: i > 0 && i !== (size === 1 ? 1 : 2),
+      level: 1,
+      ready: false,
+      connected: host && i === 0,
+    }));
+    if (host) link(size === 1 ? 1 : 2);
+    else link(0, id);
     show();
-    connect();
   }
   function leave() {
-    room?.close();
+    room?.links.forEach((l) => l.close());
     room = undefined;
     reset();
     panel.close();
     home();
     history.replaceState(null, "", location.pathname);
   }
-  function back(notify = true) {
+  function back() {
     if (!room) return;
-    if (notify) room.send({ type: "lobby" });
-    reset();
-    show();
-    if (!room.connected && room.host) connect();
-    else {
-      info("Välj hjälte inför nästa duell.");
-      sync();
+    if (!room.host) {
+      room.send({ type: "lobby" });
+      reset();
+      waitingForHost = true;
+      show();
+      return;
     }
+    reset();
+    for (let i = 1; i < seats.length; i++)
+      if (!seats[i].cpu && !seats[i].connected) {
+        if (!room.links.has(i)) link(i);
+        else connect(i);
+      }
+    show();
+    sync();
   }
   function menu() {
     btn("entry").hidden = false;
@@ -193,14 +381,14 @@ export function lobby(
     ).findIndex((e) => e.classList.contains("on"));
     count.value = field("stocks").value;
     status.textContent =
-      "Dela länken med en vän. Spelet kräver en direktanslutning.";
+      "Välj matchtyp när du skapar ett rum. Anslut med din personliga kod.";
     panel.showModal();
   }
   btn("online").disabled = false;
   btn("online").onclick = menu;
   btn("create").onclick = () => enter(true);
   btn("join").onclick = () => enter(false);
-  btn("retry").onclick = connect;
+  btn("retry").onclick = () => connect(room!.host ? 1 : 0);
   btn("leave").onclick = leave;
   panel.oncancel = (e) => {
     e.preventDefault();
@@ -209,24 +397,17 @@ export function lobby(
   count.onchange = sync;
   ready.onclick = () => {
     resumeSound();
-    if (room?.host) {
-      if (guestReady) begin();
-    } else {
-      guestReady = !guestReady;
+    if (room?.host) begin();
+    else {
+      locked = !locked;
       sync();
     }
   };
-  btn("copy").onclick = async () => {
-    if (!room) return;
-    const url = location.origin + location.pathname + "#rum=" + room.code;
-    try {
-      await navigator.clipboard.writeText(url);
-      btn("copy").textContent = "Kopierad!";
-      setTimeout(() => (btn("copy").textContent = "Kopiera länk"), 1600);
-    } catch {
-      status.textContent = url;
-    }
+  btn("toggleTeams").onclick = () => {
+    abilities = !abilities;
+    refresh();
   };
+  btn("copy").onclick = () => copy(room!.host ? 1 : 0, btn("copy"));
   const invite = location.hash.match(/^#rum=([A-F0-9]{12})$/i);
   if (invite) {
     menu();
@@ -237,11 +418,13 @@ export function lobby(
     get room() {
       return room;
     },
-    get active() {
-      return active;
-    },
     get seconds() {
-      return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      return Math.max(
+        0,
+        ...Array.from(deadlines.values(), (d) =>
+          Math.ceil((d - Date.now()) / 1000),
+        ),
+      );
     },
     back,
     leave,

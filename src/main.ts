@@ -101,7 +101,7 @@ function pause(over = false) {
   if (duel && !over) {
     if (overlay.hidden) {
       overlay.hidden = false;
-      el("message").textContent = "Duellen fortsätter";
+      el("message").textContent = "Matchen fortsätter";
       el("resume").hidden = false;
       keys.clear();
     } else overlay.hidden = true;
@@ -115,7 +115,10 @@ function pause(over = false) {
   el("message").textContent = over
     ? game.fighters.every((f) => !f.lives)
       ? "Oavgjort!"
-      : names[game.fighters.find((f) => f.lives)!.hero] + " vinner!"
+      : game.fighters.length > 2
+        ? (game.fighters.find((f) => f.lives)!.team ? "Rött" : "Blått") +
+          " lag vinner!"
+        : names[game.fighters.find((f) => f.lives)!.hero] + " vinner!"
     : "Paus";
   pauseSound(over);
 }
@@ -246,8 +249,8 @@ rim.position.set(1, 4, -4);
 scene.add(light, rim, new T.HemisphereLight(0xfffaff, 0xffcded, 1.8));
 const loader = new GLTFLoader();
 const roots: T.Object3D[] = [];
-async function model(name: string, alternate = false) {
-  const obj = (await loader.loadAsync("/" + name + ".glb")).scene;
+function model(name: string, original: T.Object3D, alternate: number) {
+  const obj = original.clone(true);
   roots.push(obj);
   if (alternate)
     obj.traverse((node) => {
@@ -258,7 +261,7 @@ async function model(name: string, alternate = false) {
         )
       ) {
         node.material = node.material.clone();
-        node.material.color.offsetHSL(0.36, 0, 0);
+        node.material.color.offsetHSL((alternate * 0.36) % 1, 0, 0);
       }
     });
   scene.add(obj);
@@ -342,21 +345,24 @@ async function model(name: string, alternate = false) {
   };
 }
 const rigs = ["bobban", "phille", "bobbo", "thiccel", "owl"];
-const models = await Promise.all(
-  [...rigs, ...rigs].map((n, i) => model(n, i >= rigs.length)),
+const originals = await Promise.all(
+  rigs.map((n) => loader.loadAsync("/" + n + ".glb")),
+);
+const models = Array.from({ length: 6 }, (_, i) =>
+  rigs.map((n, j) => model(n, originals[j].scene, i)),
 );
 const online = lobby(
-  (first, second, lives) => {
+  (seats, lives) => {
     play();
-    game = new Game(first, lives, event, 1);
-    game.fighters[1] = fighter(second, 1, lives);
+    game = new Game(seats[0].hero, lives, event, 1);
+    game.setup(seats);
     duel = new Duel(game, online.room!, event);
     el("help").textContent = "Meny";
     el("again").hidden = true;
     el("back").textContent = "Lämna rum";
   },
   home,
-  (m) => duel?.receive(m),
+  (m, i) => duel?.receive(m, i),
 );
 start.disabled = false;
 start.textContent = "Starta duell  ›";
@@ -367,17 +373,21 @@ function draw() {
     for (let i = 0; i < 4; i++) {
       let x = 230 + i * 380 + (i === 1 ? 36 : 0);
       oval(c, x, 574, 125, 10, "#130d27aa");
-      models[i](x, 562, i === chosen ? 104 : 96, i % 2 ? -1 : 1);
+      models[0][i](x, 562, i === chosen ? 104 : 96, i % 2 ? -1 : 1);
     }
   } else {
-    let [a, b] = game.fighters;
+    const live = game.fighters.filter((f) => f.lives),
+      a = live[0] ?? game.fighters[0],
+      team = game.fighters.length > 2;
+    const xs = live.map((f) => f.x),
+      ys = live.map((f) => f.y);
     const inner = floors[0][1] / 2 - 100;
     // Keep pickups clear of the health panels even on the highest platforms.
     const [itemX = a.x, itemY = a.y] = game.drop;
-    const left = Math.min(a.x, b.x, inner, itemX),
-      right = Math.max(a.x, b.x, -inner, itemX);
-    const bottom = Math.min(a.y, b.y, itemY),
-      top = Math.max(a.y, b.y, 0, itemY);
+    const left = Math.min(...xs, inner, itemX),
+      right = Math.max(...xs, -inner, itemX);
+    const bottom = Math.min(...ys, itemY),
+      top = Math.max(...ys, 0, itemY);
     let zoom = Math.min(
       1.65,
       1330 / (right - left + 375),
@@ -385,7 +395,7 @@ function draw() {
     );
     let midX = (left + right) / 2,
       midY = (top + bottom) / 2;
-    const shake = Math.max(a.impact, b.impact) * 1.6;
+    const shake = Math.max(0, ...live.map((f) => f.impact)) * 1.6;
     let X = (x: number) =>
         800 + shake * Math.sin(clock * 149) + (x - midX) * zoom,
       Y = (y: number) =>
@@ -422,11 +432,59 @@ function draw() {
       let x = X(f.x),
         y = Y(f.y),
         size = f.giant ? 2 : 1,
-        clr = i ? "#ff785f" : "#52e0ff";
-      models[
-        (f.owl ? 4 : f.hero) + (a.hero === b.hero && i === 1 ? rigs.length : 0)
-      ](x, y, zoom * 32 * size, f.dir, f);
+        clr = f.team ? "#ff785f" : "#52e0ff";
+      const mine = online.room?.local === i,
+        tag = (f.team ? "R" : "B") + (Math.floor(i / 2) + 1);
+      if (team) {
+        const width = game.fighters.length === 6 ? 212 : 302,
+          h =
+            800 +
+            (f.team ? 1 : -1) * (30 + (Math.floor(i / 2) + 0.5) * width) -
+            width / 2;
+        rect(c, h + 3, 16, width - 6, 99, "#18142df5", 10);
+        rect(c, h + 3, 16, width - 6, 5, clr, 2);
+        text(
+          c,
+          tag +
+            " " +
+            names[f.hero] +
+            (mine ? " • DU" : game.seats[i].cpu ? " • CPU" : ""),
+          h + width / 2,
+          43,
+          19,
+          clr,
+        );
+        text(
+          c,
+          f.lives ? f.lives + " ♥    " + Math.round(f.damage) + "%" : "UTE",
+          h + width / 2,
+          74,
+          26,
+          f.lives ? "white" : "#958ba1",
+        );
+        rect(c, h + 16, 85, width - 32, 10, "#403854", 4);
+        if (f.lives) {
+          rect(c, h + 16, 85, ((width - 32) * f.meter) / 100, 10, "#ffcf45", 4);
+          rect(c, h + 16, 101, ((width - 32) * f.guard) / 100, 4, clr, 2);
+          if (f.barrel) c.drawImage(icons[7], h + width - 45, 49, 32, 32);
+          if (mine && f.hero === 3)
+            text(
+              c,
+              (f.owl ? "Uggla" : "Panter") +
+                " • " +
+                (f.morph ? (f.morph / 60).toFixed(1) : "S + K"),
+              h + width / 2,
+              136,
+              18,
+              clr,
+            );
+        }
+      }
       if (!f.lives) return;
+      const variant = game.fighters
+        .slice(0, i)
+        .filter((o) => o.hero === f.hero).length;
+      models[variant][f.owl ? 4 : f.hero](x, y, zoom * 32 * size, f.dir, f);
       if (f.impact) {
         oval(c, x, y - 46 * zoom, 54 * zoom, 54 * zoom, "#fffbb0aa");
       }
@@ -468,9 +526,11 @@ function draw() {
         f.charge
           ? "GOLF " + Math.round((100 * f.charge) / 80) + "%"
           : duel
-            ? i === Number(!online.room?.host)
-              ? "DU"
-              : "MOTST."
+            ? team
+              ? tag + (mine ? " • DU" : game.seats[i].cpu ? " • CPU" : "")
+              : mine
+                ? "DU"
+                : "MOTST."
             : i
               ? mode.selectedIndex === 4
                 ? "P2"
@@ -481,6 +541,7 @@ function draw() {
         18,
         clr,
       );
+      if (team) return;
       let h = i ? 902 : 208;
       rect(c, h, 20, 490, 103, "#18142df5", 14);
       rect(c, h, 20, 7, 103, clr, 4);
@@ -525,14 +586,20 @@ function draw() {
     bursts.draw(X, Y, zoom);
     for (let l of labels)
       text(c, l.t, X(l.x), Y(l.y) - 45 + l.ttl, 30, "#ffdc62");
-    text(c, "VS", 800, 88, 42, "#ffdc62");
+    text(c, "VS", 800, 88, team ? 27 : 42, "#ffdc62");
     text(
       c,
       duel
         ? online.seconds
           ? "Datorn tar över • " + online.seconds + " s kvar"
           : "ONLINE   •   " +
-            (online.room?.host ? "Du är P1" : "Du är P2") +
+            (team
+              ? online.room!.local % 2
+                ? "Rött lag"
+                : "Blått lag"
+              : online.room?.host
+                ? "Du är P1"
+                : "Du är P2") +
             "   •   Esc Meny"
         : mode.selectedIndex === 4
           ? "P2 · Handkontroll"
@@ -591,7 +658,7 @@ function loop(ms: number) {
       labels = labels.filter((l) => --l.ttl > 0);
       bursts.tick();
       if (
-        game.fighters.some((f) => !f.lives) &&
+        game.over &&
         !bursts.list.some((b) => b.kind === "Utslagen!" && b.age < 44)
       ) {
         pause(true);

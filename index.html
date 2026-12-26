@@ -109,9 +109,16 @@
         </form>
       </dialog>
       <dialog id="lobby">
-        <small>ONLINE · 1 MOT 1</small>
-        <h2>Privat duell</h2>
+        <small>ONLINE · PRIVAT RUM</small>
+        <h2>Spela online</h2>
         <div id="entry">
+          <label
+            >Matchtyp<select id="format">
+              <option value="1">1 mot 1</option>
+              <option value="2">2 mot 2</option>
+              <option value="3">3 mot 3</option>
+            </select></label
+          >
           <button id="create">Skapa rum</button>
           <p>eller ange en rumskod</p>
           <input
@@ -140,9 +147,13 @@
                 <div id="peer"></div>
               </div>
             </div>
-            <div id="details" aria-live="polite"></div>
+            <div>
+              <div id="teamPanel" hidden><div id="teams"></div></div>
+              <div id="details" aria-live="polite"></div>
+            </div>
           </div>
-          <button id="ready" disabled>Redo</button>
+          <button id="toggleTeams" hidden>Förmågor</button
+          ><button id="ready" disabled>Redo</button>
           <button id="retry" hidden>Försök igen</button>
         </div>
         <p id="status" role="status">

@@ -532,3 +532,57 @@ dialog h2 {
   margin-top: 0.39cqw;
   padding-top: 0.39cqw;
 }
+
+#format {
+  width: 15cqw;
+  margin: 0.6cqw auto;
+}
+#teams {
+  background: #100d23aa;
+  border-radius: 1cqw;
+  padding: 1cqw;
+}
+#teams h3 {
+  margin: 0.5cqw;
+  color: #64e5ff;
+  font:
+    italic 1.7cqw Impact,
+    sans-serif;
+  text-transform: uppercase;
+}
+#teams h3:nth-of-type(2) {
+  color: #ff896c;
+  margin-top: 1.2cqw;
+}
+.seat {
+  display: grid;
+  grid-template-columns: 3cqw 1fr 1.35fr 1.1fr;
+  gap: 0.45cqw;
+  align-items: center;
+  padding: 0.5cqw 0.65cqw;
+  background: #272443;
+  border-radius: 0.45cqw;
+  margin: 0.38cqw 0;
+  font-size: 1.06cqw;
+  border-left: 0.3cqw solid var(--t);
+}
+.seat span:first-child,
+.seat span:last-child {
+  color: var(--t);
+}
+#teams select,
+#teams button {
+  min-width: 0;
+  margin: 0;
+  padding: 0.48cqw 0.35cqw;
+  font-size: 1cqw;
+  border-radius: 0.4cqw;
+}
+#teams button {
+  color: #ffdc75;
+}
+#toggleTeams {
+  position: absolute;
+  top: 1cqw;
+  right: 2cqw;
+}
