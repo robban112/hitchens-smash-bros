@@ -108,7 +108,7 @@ test("held shield staggers the attacker, allowing the blocker to punish", () => 
     g.step(new Set(i >= 6 ? ["hit"] : []), new Set(["shield"]));
   assert.equal(a.stun, 14);
   assert.equal(b.damage, 0);
-  assert.ok(b.guard < 90);
+  assert.equal(b.blocks, 2);
   for (let i = 0; i < 7; i++) g.step(new Set(["hit"]), new Set(["hit"]));
   assert.ok(a.damage > 0);
   assert.equal(b.damage, 0);
@@ -128,12 +128,12 @@ test("contact-frame parry works from either side", () => {
     assert.equal(b.damage, 0);
   }
 });
-test("a broken shield or a grab leaves the defender vulnerable", () => {
+test("an exhausted shield or a grab leaves the defender vulnerable", () => {
   for (const grab of [true, false]) {
     const g = new Game(),
       [a, b] = g.fighters;
     b.blocking = true;
-    b.guard = 10;
+    b.blocks = grab ? 3 : 0;
     g.hit(a, b, 10, 7, grab);
     assert.equal(a.stun, 0);
     assert.ok(b.stun > 0);

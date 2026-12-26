@@ -35,12 +35,12 @@ const opponent = el("opponent") as HTMLSelectElement;
 names.forEach((name, i) => opponent.add(new Option(name, String(i))));
 document.querySelector("tbody")!.innerHTML = [
   "Rörelse|W A S D|Vänster spak",
-  "Kort / högt hopp|Tryck / håll mellanslag|Tryck / håll A / ✕",
+  "Kort / högt hopp|Tryck / håll W|Tryck / håll A / ✕",
   "Lätt attack / luftattack|Riktning + J|Spak + X / □",
   "Special|K|B / ○",
   "Tung attack|L|Y / △",
-  "Sköld|Skift|LT / L2",
-  "Undvik|E|RT / R2",
+  "Sköld (3 block)|Skift|LT / L2",
+  "Undvik|Mellanslag|RT / R2",
   "Grepp|U|LB / L1",
   "Kasta tunna|I|RB / R1",
   "Ultimat|Q|LT + RT / L2 + R2",
@@ -187,13 +187,12 @@ const bindings: Record<string, string> = {
   KeyS: "down",
   KeyA: "left",
   KeyD: "right",
-  Space: "jump",
+  Space: "dodge",
   KeyJ: "hit",
   KeyK: "special",
   KeyL: "heavy",
   ShiftLeft: "shield",
   ShiftRight: "shield",
-  KeyE: "dodge",
   KeyQ: "ult",
   KeyU: "grab",
   KeyI: "use",
@@ -217,7 +216,7 @@ window.onkeydown = (e) => {
   if (state === "play" && bindings[e.code]) {
     if (e.code === "KeyJ" && !e.repeat)
       lightPresses = Math.min(2, lightPresses + 1);
-    if (e.code === "Space" && !e.repeat)
+    if (e.code === "KeyW" && !e.repeat)
       jumpPresses = Math.min(2, jumpPresses + 1);
     if (!e.repeat) edges.add(bindings[e.code]);
     keys.add(bindings[e.code]);
@@ -560,7 +559,7 @@ function draw() {
         rect(c, h + 16, 85, width - 32, 10, "#403854", 4);
         if (f.lives) {
           rect(c, h + 16, 85, ((width - 32) * f.meter) / 100, 10, "#ffcf45", 4);
-          rect(c, h + 16, 101, ((width - 32) * f.guard) / 100, 4, clr, 2);
+          shieldBar(f, h + 16, 101, width - 32, clr);
           if (f.barrel) c.drawImage(icons[7], h + width - 45, 49, 32, 32);
           if (mine && f.hero === 3)
             text(
@@ -653,7 +652,7 @@ function draw() {
       text(c, Math.round(f.damage) + "%", h + 467, 74, 46, "#fff", "right");
       rect(c, h + 23, 82, 298, 15, "#403854", 6);
       rect(c, h + 23, 82, 2.98 * f.meter, 15, "#ffcb37", 6);
-      rect(c, h + 23, 104, 2.98 * f.guard, 5, "#77caff", 2);
+      shieldBar(f, h + 23, 104, 298, "#77caff");
       text(
         c,
         f.meter >= 100 ? "Q • REDO" : Math.floor(f.meter) + "%",
@@ -716,6 +715,32 @@ function draw() {
     portraitsReady = true;
   }
 }
+function shieldBar(
+  f: Fighter,
+  x: number,
+  y: number,
+  width: number,
+  color: string,
+) {
+  if (f.shieldCooldown) {
+    rect(c, x, y, width - 46, 5, "#483349", 2);
+    rect(c, x, y, (width - 46) * (1 - f.shieldCooldown / 300), 5, "#ff9465", 2);
+    text(
+      c,
+      (Math.ceil(f.shieldCooldown / 6) / 10).toFixed(1).replace(".", ",") +
+        " s",
+      x + width,
+      y + 7,
+      15,
+      "#ffbe95",
+      "right",
+    );
+  } else {
+    const w = (width - 10) / 3;
+    for (let i = 0; i < 3; i++)
+      rect(c, x + i * (w + 5), y, w, 5, i < f.blocks ? color : "#403854", 2);
+  }
+}
 function loop(ms: number) {
   const now = ms / 1000;
   acc += Math.min(0.08, now - last);
@@ -742,7 +767,7 @@ function loop(ms: number) {
     if (state === "play") {
       if (game.practice && !training.advance()) continue;
       if (jumpPresses) {
-        keys.add("jumpPress");
+        keys.add("wPress");
         jumpPresses--;
       }
       if (lightPresses) {
@@ -750,6 +775,8 @@ function loop(ms: number) {
         lightPresses--;
       }
       const frameKeys = new Set([...keys, ...edges]);
+      if (frameKeys.has("up")) frameKeys.add("wHeld");
+      if (frameKeys.has("down")) frameKeys.add("descend");
       edges.clear();
       if (duel)
         duel.step(overlay.hidden ? new Set([...frameKeys, ...p]) : new Set());
@@ -760,7 +787,7 @@ function loop(ms: number) {
           mode.selectedIndex === 4 ? frameKeys : new Set([...frameKeys, ...p]),
           mode.selectedIndex === 4 ? p : undefined,
         );
-      keys.delete("jumpPress");
+      keys.delete("wPress");
       keys.delete("hitPress");
       labels = labels.filter((l) => --l.ttl > 0);
       bursts.tick();

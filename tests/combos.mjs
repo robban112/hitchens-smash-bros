@@ -58,7 +58,7 @@ try {
     await press(["w", "j"], [8, 12, 10, 7, 8][i]);
     await shot("upper");
     await advance(30);
-    await press(["Space"], 8);
+    await press(["w"], 8);
     await press(["s", "j"], [11, 15, 13, 10, 11][i]);
     await shot("spike");
     await advance(52);

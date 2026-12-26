@@ -32,9 +32,15 @@ try {
   await page.selectOption("#stocks", "1");
   await page.click("#rogue");
   await page.click("#start");
+  await page.keyboard.down("KeyD");
   await page.keyboard.press("Space");
+  await page.waitForTimeout(100);
+  await page.keyboard.up("KeyD");
+  await page.screenshot({ path: "test-results/dodge.png" });
+  await page.waitForTimeout(350);
+  await page.keyboard.press("KeyW");
   await page.waitForTimeout(185);
-  await page.keyboard.press("Space");
+  await page.keyboard.press("KeyW");
   await page.waitForTimeout(105);
   await page.screenshot({ path: "test-results/jump.png" });
   await page.keyboard.down("KeyK");

@@ -151,7 +151,10 @@ export function fighter(hero: number | boolean, side: number, lives: number) {
     charge: 0,
     action: "",
     anim: 0,
-    guard: 100,
+    blocks: 3,
+    shieldCooldown: 0,
+    jumpDelay: 0,
+    dropDelay: 0,
     blocking: false,
     prev: new Set<string>(),
     wind: 0,
@@ -429,29 +432,31 @@ export class Game {
       o.reflect = 0;
       return;
     }
-    if (o.blocking && !grab && o.guard > 0) {
+    if (o.blocking && !grab && o.blocks > 0) {
       const perfect = o.parry > 0;
-      if (!perfect) o.guard -= dmg * 2;
-      if (o.guard <= 0) {
-        this.stagger(o, 95);
-        this.emit(o, "Sköldbrott!");
-      } else {
-        this.stagger(
-          f,
-          perfect
-            ? 40
-            : source !== "strike"
-              ? 8
-              : f.move === "heavy"
-                ? 32
-                : light
-                  ? 14
-                  : 23,
-        );
-        f.vx = (Math.sign(f.x - o.x) || -f.dir) * 1.3;
-        o.cd = 0;
-        this.emit(o, perfect ? "Parering!" : "Block!");
+      if (--o.blocks === 0) {
+        o.shieldCooldown = 300;
+        o.blocking = false;
+        o.parry = 0;
       }
+      this.stagger(
+        f,
+        perfect
+          ? 40
+          : source !== "strike"
+            ? 8
+            : f.move === "heavy"
+              ? 32
+              : light
+                ? 14
+                : 23,
+      );
+      f.vx = (Math.sign(f.x - o.x) || -f.dir) * 1.3;
+      o.cd = 0;
+      this.emit(
+        o,
+        !o.blocks ? "Sköldpaus! 5 s" : perfect ? "Parering!" : "Block!",
+      );
       return;
     }
     if (f.hero === 0 && (f.x - o.x) * o.dir < 0) dmg *= 1.2;
@@ -533,6 +538,8 @@ export class Game {
   advance(inputs: (Keys | undefined)[]) {
     if (this.over) return;
     this.tick++;
+    for (const f of this.fighters)
+      if (f.shieldCooldown && !--f.shieldCooldown) f.blocks = 3;
     const remember = () =>
       inputs.forEach((keys, i) => {
         if (keys)
@@ -593,7 +600,8 @@ export class Game {
         ["dodge", "grab", "special", "heavy", "ult", "use"].find((key) =>
           tap(key),
         ) || (lightPress ? "hit" : "");
-      if (command && !f.charge && (!held("shield") || command === "dodge")) {
+      const shielding = held("shield") && f.blocks > 0;
+      if (command && !f.charge && (!shielding || command === "dodge")) {
         f.command = command;
         f.aim = dx;
         f.vertical = +held("up") - +held("down");
@@ -603,7 +611,7 @@ export class Game {
       }
       if (f.hopWindow) {
         f.hopWindow--;
-        if (!held("jump") && f.vy > 0) {
+        if (!held("jump") && !held("wHeld") && f.vy > 0) {
           f.vy = Math.min(f.vy, 7);
           f.hopWindow = 0;
         }
@@ -647,7 +655,7 @@ export class Game {
         if (f[a] > 0) f[a]--;
       if (!f.runeTime) f.hasRune = false;
       if (!f.markTime) f.marks = 0;
-      if (f.stun && tap("shield") && !f.techLock) {
+      if (f.stun && f.blocks && tap("shield") && !f.techLock) {
         f.tech = 8;
         f.techLock = 36;
       }
@@ -657,23 +665,25 @@ export class Game {
         !f.stun &&
         !f.wind &&
         !f.roll;
-      f.blocking = free && held("shield") && f.guard > 0 && !f.charge;
+      f.blocking = free && shielding && !f.charge;
       if (f.blocking || f.roll) {
         f.active = f.confirm = 0;
         f.lightWindow = 0;
         f.queuedLight = false;
       }
       if (f.blocking && tap("shield")) f.parry = 5;
-      f.guard = Math.max(
-        0,
-        Math.min(100, f.guard + (f.blocking ? -0.36 : 0.24)),
-      );
-      if (f.blocking && f.guard === 0) {
-        this.stagger(f, 95);
-        this.emit(f, "Sköldbrott!");
-      }
+      // Allow three frames for a keyboard direction to become an attack chord.
+      if (held("wPress")) f.jumpDelay = 4;
+      if (tap("descend") && f.ground > 0) f.dropDelay = 4;
+      const aiming =
+        command || held("special") || held("hit") || held("heavy") || shielding;
+      if (aiming) f.jumpDelay = f.dropDelay = 0;
+      const jumpNow = f.jumpDelay > 0 && --f.jumpDelay === 0;
+      const dropNow =
+        f.dropDelay > 0 ? --f.dropDelay === 0 : held("descend") && !aiming;
       const offstage = Math.abs(f.x) > floors[0][1] / 2 || f.y < 0;
-      if (tap("jump") || held("jumpPress")) f.jumpBuffer = offstage ? 15 : 8;
+      if (jumpNow || tap("jump") || held("jumpPress"))
+        f.jumpBuffer = offstage ? 15 : 8;
       else if (f.jumpBuffer) f.jumpBuffer--;
       if (f.flip) f.flip--;
       if (f.hang && (!held("grab") || f.jumpBuffer)) {
@@ -704,7 +714,7 @@ export class Game {
         const branch = chain && f.command === "hit" && (f.vertical || f.aim);
         if (
           f.confirm &&
-          !held("shield") &&
+          !shielding &&
           (jumpCancel ||
             specialCancel ||
             branch ||
@@ -727,12 +737,12 @@ export class Game {
           f.vx = f.used ? (11 * f.aim) / norm : f.aim * 11;
           f.vy = f.used ? (11 * f.vertical) / norm : 0;
         } else if (!f.blocking) {
-          if (f.jumpBuffer) {
+          if (f.jumpBuffer || (dropNow && f.ground > 0 && !f.cd)) {
             f.jumpBuffer = 0;
             f.hopWindow = 0;
             f.fast = false;
             if (f.ground >= 0) f.airFacing = f.dir;
-            if (held("down") && f.ground > 0) {
+            if ((dropNow || held("down")) && f.ground > 0) {
               f.y -= 5;
               f.vy = -2;
               f.ground = -1;
@@ -1273,7 +1283,10 @@ export class Game {
         f.vy = f.fast
           ? -20
           : Math.max(
-              f.owl && !(f.move === "dive" && f.anim) && !f.stun && held("jump")
+              f.owl &&
+                !(f.move === "dive" && f.anim) &&
+                !f.stun &&
+                (held("jump") || held("wHeld"))
                 ? -2.4
                 : -17,
               f.vy - 0.55,
@@ -1367,6 +1380,8 @@ export class Game {
       ) {
         this.emit(f, "Utslagen!");
         Object.assign(f, fighter(f.hero, i % 2 ? 1 : -1, f.lives - 1), {
+          blocks: f.blocks,
+          shieldCooldown: f.shieldCooldown,
           team: f.team,
           ...(this.fighters.length === 3 && i === 2 ? { x: 0 } : {}),
           meter: f.meter,
