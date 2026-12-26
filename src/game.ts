@@ -13,6 +13,43 @@ export const floors = [
   [0, 252, 595],
 ];
 export type Keys = Set<string>;
+// Timing is in 60 Hz simulation frames. The last strike launches the opponent.
+const dagger = [
+  { motion: "cut", wind: 3, duration: 14, damage: 6, power: 1.55, reach: 90 },
+  {
+    motion: "reverse",
+    wind: 4,
+    duration: 15,
+    damage: 6,
+    power: 1.65,
+    reach: 96,
+  },
+  { motion: "stab", wind: 5, duration: 16, damage: 8, power: 1.85, reach: 112 },
+  { motion: "spin", wind: 8, duration: 30, damage: 13, power: 12, reach: 122 },
+];
+const axe = [
+  {
+    motion: "sweep",
+    wind: 7,
+    duration: 20,
+    damage: 10,
+    power: 1.65,
+    reach: 110,
+  },
+  {
+    motion: "lift",
+    wind: 8,
+    duration: 22,
+    damage: 12,
+    power: 1.85,
+    reach: 117,
+  },
+  { motion: "chop", wind: 11, duration: 37, damage: 18, power: 16, reach: 125 },
+];
+export function lightMoves(big: boolean) {
+  return big ? axe : dagger;
+}
+type Strike = (typeof dagger)[number];
 export function fighter(big: boolean, side: number, lives: number) {
   return {
     big,
@@ -32,6 +69,9 @@ export function fighter(big: boolean, side: number, lives: number) {
     stunLength: 0,
     launch: 0,
     chain: 0,
+    lightIndex: -1,
+    lightWindow: 0,
+    queuedLight: false,
     inv: 0,
     cd: 0,
     charge: 0,
@@ -119,6 +159,8 @@ export class Game {
   }
   // Cancel pending attacks, including charged swings, on the contact frame.
   stagger(f: Fighter, frames: number) {
+    f.lightWindow = 0;
+    f.queuedLight = false;
     f.cd = 0;
     f.stunLength = f.stun = Math.max(f.stun, frames);
     f.wind = f.anim = f.charge = f.parry = f.flip = f.roll = f.hang = 0;
@@ -126,7 +168,14 @@ export class Game {
     f.action = f.move = "";
     f.launch = 0;
   }
-  hit(f: Fighter, o: Fighter, dmg: number, power: number, grab = false) {
+  hit(
+    f: Fighter,
+    o: Fighter,
+    dmg: number,
+    power: number,
+    grab = false,
+    light?: Strike,
+  ) {
     if (o.inv) return;
     if (o.blocking && !grab && o.guard > 0) {
       const perfect = o.parry > 0;
@@ -151,10 +200,14 @@ export class Game {
     o.vx = (grab ? f.dir : Math.sign(o.x - f.x) || f.dir) * v;
     o.vy = v * (grab && f.prev.has("up") ? 1.55 : 0.64);
     // Keep launch distance independent of the longer counterattack lockout.
-    const launch = Math.min(45, Math.round(v + 5));
+    const linker = light && light.power < 3;
+    const launch = linker ? 5 : Math.min(45, Math.round(v + 5));
     o.chain = o.stun ? o.chain + 1 : 1;
     const minimum = power >= 14 ? 32 : f.big ? 26 : 20;
-    this.stagger(o, Math.max(launch, minimum - 8 * (o.chain - 1)));
+    this.stagger(
+      o,
+      linker ? minimum : Math.max(launch, minimum - 8 * (o.chain - 1)),
+    );
     o.launch = launch;
     o.ground = -1;
     this.emit(o, "+" + Math.round(dmg) + "%");
@@ -185,6 +238,20 @@ export class Game {
       let held = (s: string) => k.has(s),
         tap = (s: string) => held(s) && !f.prev.has(s);
       let dx = Number(held("right")) - Number(held("left"));
+      if (f.lightWindow) f.lightWindow--;
+      // One follow-up may be buffered. Holding through stagger can start a
+      // counter on recovery, but cannot repeat the whole chain.
+      const lightPress =
+        tap("hit") || held("hitPress") || (f.stun === 1 && held("hit"));
+      if (
+        f.stun <= 1 &&
+        !held("shield") &&
+        !f.charge &&
+        !held("up") &&
+        lightPress &&
+        (f.cd <= 1 || f.lightWindow)
+      )
+        f.queuedLight = true;
       for (let a of [
         "cd",
         "inv",
@@ -201,6 +268,10 @@ export class Game {
       f.meter = Math.min(100, f.meter + 1 / 120);
       let free = !f.stun && !f.wind && !f.roll;
       f.blocking = free && held("shield") && f.guard > 0 && !f.charge;
+      if (f.blocking || f.roll) {
+        f.lightWindow = 0;
+        f.queuedLight = false;
+      }
       if (f.blocking && tap("shield")) f.parry = 5;
       f.guard = Math.max(
         0,
@@ -265,7 +336,9 @@ export class Game {
                     ? "dash"
                     : "special";
             else if (held("heavy")) move = "heavy";
-            else if (held("hit")) move = held("up") ? "upper" : "hit";
+            else if (held("up") && (tap("hit") || held("hitPress")))
+              move = "upper";
+            else if (f.queuedLight) move = "hit";
             if (move) {
               if (move === "rise" && f.action === "rise" && f.ground < 0)
                 move = "";
@@ -293,6 +366,20 @@ export class Game {
                         ? 10
                         : 21);
                 f.anim = f.wind + 10;
+                f.queuedLight = false;
+                if (move === "hit") {
+                  const moves = lightMoves(f.big);
+                  f.lightIndex = f.lightWindow ? f.lightIndex + 1 : 0;
+                  const strike = moves[f.lightIndex];
+                  f.wind = strike.wind;
+                  f.cd = f.anim = strike.duration;
+                  f.lightWindow =
+                    f.lightIndex < moves.length - 1 ? strike.duration + 21 : 0;
+                  // Step into the next stroke without crossing the target.
+                  const gap = (this.fighters[1 - i].x - f.x) * f.dir;
+                  if (f.lightIndex && gap > 48 && gap < 145)
+                    f.vx = f.dir * Math.min(9, (gap - 48) / 3);
+                } else f.lightWindow = 0;
                 if (move === "beer") this.emit(f, "100%!!");
                 if (move === "rise") {
                   f.vy = 16;
@@ -326,17 +413,20 @@ export class Game {
           golf = m === "golf",
           heavy = m === "heavy",
           grab = m === "grab";
-        let reach = beer
-          ? 385
-          : golf
-            ? 152
-            : grab
-              ? 82
-              : m === "special"
-                ? 158
-                : f.big
-                  ? 125
-                  : 103;
+        const light = m === "hit" ? lightMoves(f.big)[f.lightIndex] : undefined;
+        let reach = light
+          ? light.reach
+          : beer
+            ? 385
+            : golf
+              ? 152
+              : grab
+                ? 82
+                : m === "special"
+                  ? 158
+                  : f.big
+                    ? 125
+                    : 103;
         if (
           m !== "down" &&
           Math.abs(dist) < reach &&
@@ -346,29 +436,34 @@ export class Game {
           this.hit(
             f,
             o,
-            beer
-              ? 38
-              : golf
-                ? 24 + f.charge * 0.22
-                : heavy
-                  ? 21
-                  : grab
-                    ? 9
-                    : f.big
-                      ? 14
-                      : 8,
-            beer
-              ? 26
-              : golf
-                ? 13 + f.charge * 0.24
-                : heavy
-                  ? 14
-                  : grab
-                    ? 11
-                    : f.big
-                      ? 10
-                      : 7,
+            light
+              ? light.damage
+              : beer
+                ? 38
+                : golf
+                  ? 24 + f.charge * 0.22
+                  : heavy
+                    ? 21
+                    : grab
+                      ? 9
+                      : f.big
+                        ? 14
+                        : 8,
+            light
+              ? light.power
+              : beer
+                ? 26
+                : golf
+                  ? 13 + f.charge * 0.24
+                  : heavy
+                    ? 14
+                    : grab
+                      ? 11
+                      : f.big
+                        ? 10
+                        : 7,
             grab,
+            light,
           );
         }
         f.charge = 0;

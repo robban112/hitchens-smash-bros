@@ -140,3 +140,47 @@ test("a broken shield or a grab leaves the defender vulnerable", () => {
     assert.equal(b.blocking, false);
   }
 });
+
+for (const big of [false, true]) {
+  test(
+    (big ? "Phille" : "Bobban") +
+      " can link buffered taps into a full launcher",
+    () => {
+      const g = new Game(big),
+        [a, b] = g.fighters;
+      b.x = a.x + 65;
+      const step = (...k) => g.step(new Set(k), new Set());
+      step("hit");
+      for (let i = 0; i < (big ? 3 : 4); i++) {
+        assert.equal(a.lightIndex, i);
+        while (a.wind) step();
+        assert.ok(b.stun > 0);
+        if (!a.lightWindow) break;
+        step("hit");
+        while (a.cd > 1) step();
+        step();
+      }
+      assert.equal(b.damage, big ? 40 : 33);
+      assert.ok(b.vx > 10);
+    },
+  );
+}
+test("holding light does not repeat and a delayed press starts over", () => {
+  const g = new Game(),
+    f = g.fighters[0];
+  for (let i = 0; i < 60; i++) g.step(new Set(["hit"]), new Set());
+  assert.equal(f.anim, 0);
+  g.step(new Set(), new Set());
+  g.step(new Set(["hit"]), new Set());
+  assert.equal(f.lightIndex, 0);
+});
+test("blocking the opener clears a queued follow-up", () => {
+  const g = new Game(),
+    [a, b] = g.fighters;
+  b.x = a.x + 60;
+  for (let i = 0; i < 3; i++)
+    g.step(new Set(i === 1 ? [] : ["hit"]), new Set(["shield"]));
+  assert.ok(a.stun > 0);
+  assert.equal(a.lightWindow, 0);
+  assert.equal(a.queuedLight, false);
+});
