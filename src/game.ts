@@ -80,6 +80,7 @@ type Strike = (typeof dagger)[number];
 export function fighter(hero: number | boolean, side: number, lives: number) {
   return {
     hero: +hero,
+    team: side < 0 ? 0 : 1,
     big: +hero === 1,
     owl: false,
     morph: 0,
@@ -142,7 +143,35 @@ export const items = [
   "Frostklot",
   "Guldkrona",
 ];
+export type Seat = {
+  hero: number;
+  cpu: boolean;
+  level: number;
+  ready: boolean;
+  connected: boolean;
+};
 export class Game {
+  seats: Seat[] = [];
+  setup(seats: Seat[]) {
+    this.seats = seats;
+    this.fighters = seats.map(({ hero }, i) => {
+      const f = fighter(hero, i % 2 ? 1 : -1, this.lives);
+      f.x += Math.sign(f.x) * Math.floor(i / 2) * 126;
+      return f;
+    });
+  }
+  get over() {
+    return [0, 1].some(
+      (team) => !this.fighters.some((f) => f.team === team && f.lives > 0),
+    );
+  }
+  enemies(f: Fighter) {
+    const distance = (o: Fighter) => Math.hypot(o.x - f.x, o.y - f.y);
+    return this.fighters
+      .filter((o) => o.team !== f.team && o.lives > 0)
+      .sort((a, b) => distance(a) - distance(b));
+  }
+
   fighters: Fighter[];
   tick = 0;
   drop: number[] = [];
@@ -162,12 +191,15 @@ export class Game {
     this.difficulty = difficulty;
     this.fighters = [fighter(hero, -1, lives), fighter(+hero ^ 1, 1, lives)];
   }
-  bot() {
-    let [o, f] = this.fighters,
-      k = new Set<string>(),
+  bot(index = 1) {
+    const f = this.fighters[index],
+      difficulty = this.seats[index]?.level ?? this.difficulty;
+    const o = this.enemies(f)[0];
+    if (!o || !f.lives) return new Set<string>();
+    let k = new Set<string>(),
       dx = o.x - f.x,
       dy = o.y - f.y,
-      t = this.tick;
+      t = this.tick + Math.floor(index / 2) * 11;
     let press = (a: string) => k.add(a);
     let returnHome = Math.abs(f.x) > 535 || f.y < 0;
     let goal = returnHome ? -f.x : dx;
@@ -185,9 +217,8 @@ export class Game {
     } else if (Math.abs(dx) < 112 && Math.abs(dy) < 80) {
       if (f.meter >= 100 && f.charge < 34) press("ult");
       else if (o.blocking) press("grab");
-      else if (t % (28 - this.difficulty * 6) === 0)
-        press(t % 3 ? "hit" : "heavy");
-      if (this.difficulty > 1 && o.wind > 0 && t % 10 < this.difficulty * 2)
+      else if (t % (28 - difficulty * 6) === 0) press(t % 3 ? "hit" : "heavy");
+      if (difficulty > 1 && o.wind > 0 && t % 10 < difficulty * 2)
         press("shield");
     } else if (Math.abs(dx) > 148 && t % 87 === 1) press("special");
     if (
@@ -228,7 +259,7 @@ export class Game {
     light?: Strike,
     source: "strike" | "spell" | "barrel" = "strike",
   ) {
-    if (o.inv) return;
+    if (!o.lives || f.team === o.team || o.inv) return;
     if (o.blocking && !grab && o.guard > 0) {
       const perfect = o.parry > 0;
       if (!perfect) o.guard -= dmg * 2;
@@ -277,8 +308,11 @@ export class Game {
     this.emit(o, "+" + Math.round(dmg) + "%");
     this.sound(f, power >= 12 ? "smash" : "hit");
   }
-  step(keys: Keys, second = this.bot()) {
-    if (this.fighters.some((f) => !f.lives)) return;
+  step(keys: Keys, second?: Keys) {
+    this.advance([keys, second]);
+  }
+  advance(inputs: (Keys | undefined)[]) {
+    if (this.over) return;
     this.tick++;
     if (this.fighters.some((f) => f.impact)) {
       for (const f of this.fighters) if (f.impact) f.impact--;
@@ -314,7 +348,8 @@ export class Game {
       ];
     }
     this.fighters.forEach((f, i) => {
-      const k = i ? second : keys;
+      if (!f.lives) return;
+      const k = inputs[i] ?? this.bot(i);
       let held = (s: string) => k.has(s),
         tap = (s: string) => held(s) && !f.prev.has(s);
       let dx = Number(held("right")) - Number(held("left"));
@@ -496,7 +531,7 @@ export class Game {
                   f.lightWindow =
                     f.lightIndex < moves.length - 1 ? strike.duration + 21 : 0;
                   // Step into the next stroke without crossing the target.
-                  const gap = (this.fighters[1 - i].x - f.x) * f.dir;
+                  const gap = (this.enemies(f)[0].x - f.x) * f.dir;
                   if (f.lightIndex && gap > 48 && gap < 145)
                     f.vx = f.dir * Math.min(9, (gap - 48) / 3);
                 } else f.lightWindow = 0;
@@ -561,7 +596,9 @@ export class Game {
     });
     // Read both players' defenses before resolving strikes, even on the last windup frame.
     this.fighters.forEach((f, i) => {
-      const o = this.fighters[1 - i];
+      if (!f.lives) return;
+      const targets = this.enemies(f),
+        o = targets[0];
       if (
         !f.stun &&
         f.wind ===
@@ -593,7 +630,6 @@ export class Game {
         if (f.move === "beer") this.sound(f, "slam");
         if (f.move === "golf") this.sound(f, "golf");
         let m = f.move,
-          dist = o.x - f.x,
           beer = m === "beer",
           golf = m === "golf",
           heavy = m === "heavy",
@@ -611,82 +647,89 @@ export class Game {
           this.sound(f, "shift");
           return;
         }
-        if (m === "nova" || m === "eclipse") {
-          const nova = m === "nova";
+        if (m === "nova" || m === "eclipse" || (heavy && f.big))
           this.sound(f, "slam");
-          if (Math.hypot(dist, o.y - f.y) < (nova ? 315 : 230))
-            this.hit(f, o, nova ? 32 : 40, nova ? 22 : 27);
-          return;
-        }
-        if (heavy) {
-          const h = heavyMove(f);
-          if (f.big) this.sound(f, "slam");
+        for (const o of targets) {
+          if (f.stun) break;
+          const dist = o.x - f.x;
+          if (m === "nova" || m === "eclipse") {
+            const nova = m === "nova";
+            if (Math.hypot(dist, o.y - f.y) < (nova ? 315 : 230))
+              this.hit(f, o, nova ? 32 : 40, nova ? 22 : 27);
+            continue;
+          }
+          if (heavy) {
+            const h = heavyMove(f);
+
+            if (
+              dist * f.dir >= -20 &&
+              Math.abs(dist) < h.reach &&
+              Math.abs(o.y - f.y) < h.height
+            )
+              this.hit(f, o, h.damage, h.power);
+            continue;
+          }
+          if (m === "pounce" || m === "dive") {
+            if (Math.abs(dist) < 78 && Math.abs(o.y - f.y) < 80)
+              this.hit(f, o, f.owl ? 14 : 16, f.owl ? 13 : 11);
+            continue;
+          }
+          let reach = light
+            ? light.reach
+            : beer
+              ? 385
+              : golf
+                ? 152
+                : grab
+                  ? 82
+                  : m === "special"
+                    ? 158
+                    : f.big
+                      ? 125
+                      : 103;
           if (
-            dist * f.dir >= -20 &&
-            Math.abs(dist) < h.reach &&
-            Math.abs(o.y - f.y) < h.height
-          )
-            this.hit(f, o, h.damage, h.power);
-          return;
-        }
-        if (m === "pounce" || m === "dive") {
-          if (Math.abs(dist) < 78 && Math.abs(o.y - f.y) < 80)
-            this.hit(f, o, f.owl ? 14 : 16, f.owl ? 13 : 11);
-          return;
-        }
-        let reach = light
-          ? light.reach
-          : beer
-            ? 385
-            : golf
-              ? 152
-              : grab
-                ? 82
-                : m === "special"
-                  ? 158
-                  : f.big
-                    ? 125
-                    : 103;
-        if (
-          m !== "down" &&
-          Math.abs(dist) < reach &&
-          (dist * f.dir >= -30 || beer || m === "rise" || m === "special") &&
-          Math.abs(o.y - f.y) < (beer ? 52 : m === "upper" ? 145 : 86)
-        ) {
-          this.hit(
-            f,
-            o,
-            light
-              ? light.damage
-              : beer
-                ? 38
-                : golf
-                  ? 24 + f.charge * 0.22
-                  : grab
-                    ? 9
-                    : f.big
-                      ? 14
-                      : 8,
-            light
-              ? light.power
-              : beer
-                ? 26
-                : golf
-                  ? 13 + f.charge * 0.24
-                  : grab
-                    ? 11
-                    : f.big
-                      ? 10
-                      : 7,
-            grab,
-            light,
-          );
+            m !== "down" &&
+            Math.abs(dist) < reach &&
+            (dist * f.dir >= -30 || beer || m === "rise" || m === "special") &&
+            Math.abs(o.y - f.y) < (beer ? 52 : m === "upper" ? 145 : 86)
+          ) {
+            this.hit(
+              f,
+              o,
+              light
+                ? light.damage
+                : beer
+                  ? 38
+                  : golf
+                    ? 24 + f.charge * 0.22
+                    : grab
+                      ? 9
+                      : f.big
+                        ? 14
+                        : 8,
+              light
+                ? light.power
+                : beer
+                  ? 26
+                  : golf
+                    ? 13 + f.charge * 0.24
+                    : grab
+                      ? 11
+                      : f.big
+                        ? 10
+                        : 7,
+              grab,
+              light,
+            );
+            if (grab) break;
+          }
         }
         f.charge = 0;
       }
     });
     this.fighters.forEach((f, i) => {
-      const o = this.fighters[1 - i],
+      if (!f.lives) return;
+      const o = this.enemies(f)[0],
         held = (s: string) => f.prev.has(s);
       if (!f.hang) {
         f.x += f.vx;
@@ -765,7 +808,7 @@ export class Game {
             f.barrel = true;
             break;
           case 8:
-            this.stagger(o, 120);
+            if (o) this.stagger(o, 120);
             break;
           case 9:
             f.lives++;
@@ -777,7 +820,7 @@ export class Game {
         f.y > bounds.top
       ) {
         this.emit(f, "Utslagen!");
-        Object.assign(f, fighter(f.hero, i ? 1 : -1, f.lives - 1), {
+        Object.assign(f, fighter(f.hero, i % 2 ? 1 : -1, f.lives - 1), {
           meter: f.meter,
           inv: 104,
         });
@@ -785,8 +828,10 @@ export class Game {
     });
     this.shots = this.shots.filter((s) => {
       s.x += s.d * (s.kind ? 15 : 11);
-      let o = this.fighters.find((f) => f !== s.f)!;
-      if (Math.hypot(o.x - s.x, o.y + 32 - s.y) < 55) {
+      const o = this.enemies(s.f).find(
+        (o) => Math.hypot(o.x - s.x, o.y + 32 - s.y) < 55,
+      );
+      if (o) {
         this.hit(
           s.f,
           o,
