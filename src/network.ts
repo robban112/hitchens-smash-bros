@@ -9,6 +9,7 @@ const messages: Record<string, string> = {
   direct: "Direktanslutning misslyckades. Försök igen eller byt nätverk.",
 };
 export class Room {
+  index = 0;
   code = "";
   private owner = "";
   private version = "";
@@ -24,6 +25,9 @@ export class Room {
     private lost: () => void,
     private receive: (data: any) => void,
   ) {}
+  get registration() {
+    return { code: this.code, owner: this.owner };
+  }
   get connected() {
     return this.channel?.readyState === "open";
   }
@@ -69,7 +73,7 @@ export class Room {
     this.reset();
     if (this.owner) void this.signal("close").catch(() => {});
   }
-  async connect(code = this.code, reserve = false) {
+  async connect(code = this.code, reserve = false): Promise<void> {
     if (this.closed) return;
     this.reset();
     this.code = code;
@@ -164,7 +168,7 @@ export class Room {
         do {
           await delay(1100);
           if (!current()) return;
-          if (Date.now() > until) throw Error("expired");
+          if (Date.now() > until) return this.connect(this.code, reserve);
           remote = (await this.signal("poll")).answer;
         } while (!remote);
         if (!current()) return;
@@ -179,12 +183,65 @@ export class Room {
         await pc.setRemoteDescription({ type: "offer", sdp: offer.offer });
         const sdp = await gather();
         if (!current()) return;
-        await this.signal("answer", { version: offer.version, sdp });
+        await this.signal("answer", {
+          code: offer.channel ?? code,
+          version: offer.version,
+          sdp,
+        });
       }
       if (current() && !live)
         this.timer = window.setTimeout(() => fail(), 14000);
     } catch (e) {
       if (!live) fail(e instanceof Error ? e.message : "service");
     }
+  }
+}
+
+// Serialize updates so a slower request cannot overwrite a newer room layout.
+export class Invitation {
+  code = "";
+  private owner = "";
+  private queue = Promise.resolve();
+  private last = "";
+  private published = "";
+  available = false;
+  private closed = false;
+  update(links: Map<number, Room>, notify: (error: boolean) => void) {
+    const current = [...links.values()].map((l) => l.registration);
+    this.available = false;
+    if (current.some((l) => !l.owner)) return;
+    const signature = JSON.stringify(current);
+    this.available = signature === this.published;
+    if (signature === this.last) return;
+    this.last = signature;
+    this.queue = this.queue
+      .then(async () => {
+        if (this.closed) return;
+        const info = await this.request("publish", current);
+        if (!info.code) throw Error();
+        this.code = info.code;
+        this.owner = info.owner;
+        this.published = signature;
+        if (!this.closed) notify(false);
+      })
+      .catch(() => {
+        this.last = "";
+        if (!this.closed) notify(true);
+      });
+  }
+  private async request(op: string, links?: Room["registration"][]) {
+    const r = await fetch("/api/room", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ op, code: this.code, owner: this.owner, links }),
+      signal: AbortSignal.timeout(9000),
+    });
+    return r.json();
+  }
+  close() {
+    this.closed = true;
+    void this.queue
+      .then(() => this.code && this.request("close"))
+      .catch(() => {});
   }
 }
