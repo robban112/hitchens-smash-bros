@@ -8,7 +8,8 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1100, height: 620 },
   });
-  page.on("pageerror", console.error);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(process.argv[2] || "http://127.0.0.1:5173/");
   await page.waitForSelector("#start:enabled", { timeout: 10000 });
   await page.waitForTimeout(500);
@@ -27,6 +28,32 @@ try {
   await page.keyboard.press("Escape");
   await page.click("#back");
   assert(await page.isVisible("#menu"));
+  await page.selectOption("#mode", { index: 4 });
+  await page.selectOption("#stocks", "1");
+  await page.click("#rogue");
+  await page.click("#start");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(185);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(105);
+  await page.screenshot({ path: "test-results/jump.png" });
+  await page.keyboard.down("KeyK");
+  await page.waitForTimeout(135);
+  await page.screenshot({ path: "test-results/special.png" });
+  await page.keyboard.up("KeyK");
+  await page.evaluate(() => {
+    const ctx = document.querySelector("#effects").getContext("2d");
+    const draw = ctx.fillText.bind(ctx);
+    ctx.fillText = (label, ...args) => {
+      if (label === "BOOM!") document.body.dataset.blast = "yes";
+      draw(label, ...args);
+    };
+  });
+  await page.keyboard.down("KeyA");
+  await page.waitForSelector('body[data-blast="yes"]', { timeout: 10000 });
+  await page.screenshot({ path: "test-results/blast.png" });
+  await page.waitForSelector("#again", { timeout: 5000 });
+  assert.deepEqual(errors, []);
 } finally {
   await browser.close();
 }
