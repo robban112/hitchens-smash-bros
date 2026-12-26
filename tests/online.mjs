@@ -1,0 +1,84 @@
+import { chromium } from "@playwright/test";
+import assert from "node:assert/strict";
+const url = process.argv[2] || "http://127.0.0.1:5183/";
+const errors = [];
+const browsers = [];
+async function open(link) {
+  const browser = await chromium.launch({
+    channel: "msedge",
+    args: [
+      "--enable-unsafe-swiftshader",
+      "--disable-background-timer-throttling",
+    ],
+  });
+  browsers.push(browser);
+  const p = await browser.newPage({ viewport: { width: 1088, height: 612 } });
+  p.setDefaultTimeout(20000);
+  p.on("pageerror", (e) => {
+    errors.push(e.message);
+    console.error(e.message);
+  });
+  p.on("response", (r) => {
+    if (r.status() >= 400) console.log(r.status(), r.url().split("#")[0]);
+  });
+  await p.goto(link);
+  await p.waitForSelector("#online:enabled");
+  return p;
+}
+let a, b;
+try {
+  a = await open(url);
+  await a.click("#online");
+  await a.click("#create");
+  await a.waitForSelector("#invite:visible");
+  const code = await a.innerText("#roomCode");
+  assert.match(code, /^[A-F0-9]{12}$/);
+  await a.selectOption("#count", "1");
+  b = await open(url + "#rum=" + code);
+  await b.click("#join");
+  await b.waitForSelector("#ready:enabled");
+  await b.selectOption("#pick", "Phille");
+  await b.click("#ready");
+  await a.waitForSelector("#ready:enabled");
+  assert.equal(await b.inputValue("#count"), "1");
+  await a.screenshot({ path: "test-results/lobby.png" });
+  await a.click("#ready");
+  await b.waitForSelector("#lobby:not([open])", { state: "attached" });
+  console.log("Direct connection, character and life settings OK");
+  await b.keyboard.down("KeyA");
+  await b.waitForTimeout(1000);
+  await b.keyboard.up("KeyA");
+  await b.keyboard.press("KeyJ", { delay: 95 });
+  await b.waitForTimeout(240);
+  await a.screenshot({ path: "test-results/peer.png" });
+  await b.keyboard.down("KeyD");
+  await Promise.all(
+    [a, b].map((p) => p.waitForSelector("#overlay:not([hidden])")),
+  );
+  await b.keyboard.up("KeyD");
+  assert.equal(await a.textContent("#message"), "Bobban vinner!");
+  assert.equal(await b.textContent("#message"), "Bobban vinner!");
+  console.log("Guest input reached host and results match");
+  await a.click("#back");
+  await b.waitForSelector("#ready:enabled");
+  await b.selectOption("#pick", "Bobban");
+  await b.click("#ready");
+  await a.click("#ready");
+  await b.waitForSelector("#lobby", { state: "hidden" });
+  await b.waitForTimeout(550);
+  await b.screenshot({ path: "test-results/rematch.png" });
+  assert.deepEqual(errors, []);
+  console.log("Rematch OK");
+} catch (e) {
+  for (const p of [a, b])
+    if (p)
+      console.log(
+        await p
+          .locator("#status")
+          .textContent({ timeout: 1500 })
+          .catch(() => "-"),
+      );
+  throw e;
+} finally {
+  await Promise.all(browsers.map((b) => b.close()));
+}
