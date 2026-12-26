@@ -1,0 +1,23 @@
+# Hitchens Smash Bros
+
+An original Swedish-language platform fighter. This first playtest features Bobban and Phille (Philip) in a six-level colosseum.
+
+## Play
+
+Select a fighter, starting lives and a bot difficulty. For local two-player play, choose **Spelare 2** and connect a controller for the second player. Solo players can use either input. Online lobbies are outside this first test.
+
+- Move with WASD, jump with Space, drop with S + Space and grab a ledge with U.
+- J attacks, K uses a special, L charges up a heavy strike. Try W + K to recover, S + K for smoke or healing, and a horizontal direction + K to dash.
+- Hold Shift to block. E dodges. U grabs. I throws a picked-up barrel.
+- At full yellow charge, hold and release Q for Bobban's golf swing or press Q for Phille's beer slam.
+- Esc pauses. Choose **Kontroller** in the menu for controller mappings.
+
+## Develop
+
+Use Node 24 and run `npm ci`, then `npm run dev`. Run `npm test` for simulation tests and `npm run build` for the production bundle. With Edge installed, run `node tests/browser.mjs http://localhost:5173/` against a running server. Screenshots go to test-results.
+
+## Assets
+
+Run `blender -b --factory-startup --python-exit-code 1 --python art/create.py` from the repository root with Blender 5.3. This regenerates art/duel.blend and both public GLB files. The models use articulated object hierarchies animated by the game. Keep personal photos in the ignored private directory.
+
+The arena drawing and synthesized cues are provisional. This test has no soundtrack or recorded dialogue.
