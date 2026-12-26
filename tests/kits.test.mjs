@@ -94,3 +94,12 @@ test("a heavy leaves a longer punish window than a dagger", () => {
   g.hit(a, b, 20, 15);
   assert.equal(a.stun, 32);
 });
+
+test("Thiccel can bypass form cooldown only on a confirmed pounce", () => {
+  for (const confirm of [0, 5]) {
+    const { a, step } = match(3);
+    Object.assign(a, { morph: 45, move: "pounce", cd: 10, confirm });
+    step("down", "special");
+    assert.equal(a.owl, !!confirm);
+  }
+});

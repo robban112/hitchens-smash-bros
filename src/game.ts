@@ -705,6 +705,7 @@ export class Game {
             branch ||
             (shift && f.command === "hit"))
         ) {
+          if (shift && specialCancel && f.vertical < 0) f.morph = 0;
           f.cd = f.active = f.confirm = f.anim = f.lightWindow = 0;
           if (jumpCancel) f.action = f.move = "";
         }
