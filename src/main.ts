@@ -1,3 +1,4 @@
+import { training } from "./training";
 import { rigPose } from "./poses";
 import { capturePortraits, names } from "./roster";
 let portraitsReady = false;
@@ -80,12 +81,25 @@ function event(f: Fighter, t: string) {
     labels.push({ x: f.x, y: f.y + 124, t, ttl: 45 });
 }
 let duel: Duel | undefined;
+training.bind(
+  () => game,
+  () => {
+    labels = [];
+    bursts.list = [];
+    keys.clear();
+    edges.clear();
+    jumpPresses = lightPresses = 0;
+  },
+);
 function play() {
   if (start.disabled) return;
   startSound();
   game = new Game(chosen, +stocks.value, event, mode.selectedIndex);
   if (opponent.value !== "")
     game.fighters[1] = fighter(+opponent.value, 1, +stocks.value);
+  game.practice = mode.selectedIndex === 5 && !online.room;
+  training.show(game.practice);
+  if (game.practice) training.reset(game);
   game.sound = cue;
   state = "play";
   el("online").hidden = true;
@@ -147,6 +161,7 @@ el("help").onclick = () => {
 el("resume").onclick = resume;
 start.onclick = el("again").onclick = play;
 function home() {
+  training.show(false);
   stopSound();
   duel = undefined;
   el("online").hidden = false;
@@ -377,6 +392,7 @@ const models = Array.from({ length: 6 }, (_, i) =>
 const online = lobby(
   (seats, lives) => {
     play();
+    training.show(false);
     game = new Game(seats[0].hero, lives, event, 1);
     game.setup(seats);
     duel = new Duel(game, online.room!, event);
@@ -553,6 +569,7 @@ function draw() {
         .slice(0, i)
         .filter((o) => o.hero === f.hero).length;
       models[variant][f.owl ? 7 : f.hero](x, y, zoom * 32 * size, f.dir, f);
+      if (game.practice) training.draw(f, x, y, zoom * size);
       if (f.impact && f.stun) {
         oval(c, x, y - 46 * zoom, 54 * zoom, 54 * zoom, "#fffbb0aa");
       }
@@ -669,9 +686,11 @@ function draw() {
                 ? "Du är P1"
                 : "Du är P2") +
             "   •   Esc Meny"
-        : mode.selectedIndex === 4
-          ? "P2 · Handkontroll"
-          : "J Slå   •   K Special   •   L Tung   •   Q Ultimat   •   Esc Paus",
+        : game.practice
+          ? ""
+          : mode.selectedIndex === 4
+            ? "P2 · Handkontroll"
+            : "J Slå   •   K Special   •   L Tung   •   Q Ultimat   •   Esc Paus",
       800,
       871,
       21,
@@ -684,9 +703,10 @@ function draw() {
   }
 }
 function loop(ms: number) {
-  clock = ms / 1000;
-  acc += Math.min(0.08, clock - last);
-  last = clock;
+  const now = ms / 1000;
+  acc += Math.min(0.08, now - last);
+  last = now;
+  clock = game.practice && state !== "menu" ? game.tick / 60 : now;
   let p = pad(0);
   if (!document.querySelector("dialog[open]")) {
     if (state === "menu") {
@@ -706,6 +726,7 @@ function loop(ms: number) {
   while (acc >= 1 / 60) {
     acc -= 1 / 60;
     if (state === "play") {
+      if (game.practice && !training.advance()) continue;
       if (jumpPresses) {
         keys.add("jumpPress");
         jumpPresses--;
@@ -718,6 +739,8 @@ function loop(ms: number) {
       edges.clear();
       if (duel)
         duel.step(overlay.hidden ? new Set([...frameKeys, ...p]) : new Set());
+      else if (game.practice)
+        training.step(game, new Set([...frameKeys, ...p]));
       else
         game.step(
           mode.selectedIndex === 4 ? frameKeys : new Set([...frameKeys, ...p]),

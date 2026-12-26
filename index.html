@@ -61,6 +61,35 @@
           >
         </footer>
       </section>
+      <div id="training" hidden>
+        <output id="stats">Träning</output>
+        <select aria-label="Träningsdocka" id="dummy">
+          <option value="still">Stilla</option>
+          <option value="shield">Blockera</option>
+          <option value="dodge">Undvik</option>
+        </select>
+        <label
+          >Skada
+          <input
+            id="percent"
+            type="range"
+            min="0"
+            max="200"
+            value="0"
+            step="5"
+            oninput="this.nextElementSibling.textContent = this.value + '%'"
+          /><span>0%</span></label
+        >
+        <label><input type="checkbox" id="full" checked /> Fri Q</label
+        ><label><input id="boxes" type="checkbox" /> Träffytor</label>
+        <select id="speed" aria-label="Hastighet">
+          <option value="1">1×</option>
+          <option value=".5">½×</option>
+          <option value=".25">¼×</option>
+          <option value="0">Paus</option></select
+        ><button id="nextFrame">+1 bild</button
+        ><button id="resetLab">Återställ</button>
+      </div>
       <section id="overlay" hidden>
         <div class="box">
           <h2 id="message"></h2>
