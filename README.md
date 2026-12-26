@@ -21,4 +21,5 @@ Use Node 24 and run `npm ci`, then `npm run dev`. Run `npm test` for simulation 
 
 Run `blender -b --factory-startup --python-exit-code 1 --python art/create.py` from the repository root with Blender 5.3. This regenerates art/duel.blend and both public GLB files. The models use articulated object hierarchies animated by the game. Keep personal photos in the ignored private directory.
 
-The arena drawing and synthesized cues are provisional. This test has no soundtrack or recorded dialogue.
+The original colosseum score and combat sounds are in public/audio. Press Esc to adjust music and effects separately. This test has no recorded dialogue.
+

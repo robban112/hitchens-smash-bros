@@ -249,3 +249,16 @@ strong {
   font-weight: 400;
   letter-spacing: 0.015em;
 }
+.mix {
+  display: flex;
+  justify-content: center;
+  gap: 2cqw;
+  margin: 1.6cqw auto;
+}
+.mix input {
+  display: block;
+  width: 100%;
+  margin: 0.65cqw 0;
+  accent-color: #ffcf45;
+  cursor: pointer;
+}

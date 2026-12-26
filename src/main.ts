@@ -1,3 +1,4 @@
+import { cue, startSound, stopSound, resumeSound, pauseSound } from "./audio";
 import { Bursts, spell } from "./effects";
 import "./style.css";
 import * as T from "three";
@@ -37,21 +38,6 @@ let big = false,
   keys = new Set<string>(),
   prevPad = new Set<string>();
 let labels: { x: number; y: number; t: string; ttl: number }[] = [];
-let audio: AudioContext | undefined;
-function tone(freq: number, end: number, len = 0.14) {
-  if (!audio) return;
-  let osc = audio.createOscillator(),
-    gain = audio.createGain(),
-    now = audio.currentTime;
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(freq, now);
-  osc.frequency.exponentialRampToValueAtTime(end, now + len);
-  gain.gain.setValueAtTime(0.14, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + len);
-  osc.connect(gain).connect(audio.destination);
-  osc.start();
-  osc.stop(now + len);
-}
 function choose(v: boolean) {
   big = v;
   el("tank").classList.toggle("on", big);
@@ -66,28 +52,15 @@ const bursts = new Bursts();
 function event(f: Fighter, t: string) {
   if (t === "Utslagen!" || t === "Dubbelhopp" || t.startsWith("+"))
     bursts.add(f, t);
-  if (t === "Utslagen!") {
-    tone(170, 24, 0.55);
-    tone(81, 19, 0.65);
-    return;
-  }
-  if (t === "Dubbelhopp") {
-    tone(330, 910);
-    return;
-  }
-  labels.push({ x: f.x, y: f.y + 124, t, ttl: 45 });
-  if (t === "Block!" || t === "Parering!") {
-    tone(t === "Block!" ? 510 : 1020, 220, 0.19);
-    return;
-  }
-  tone(t.startsWith("+") ? 230 : 610, 52);
+  if (!t.startsWith("+")) cue(f, t);
+  if (t !== "Utslagen!" && t !== "Dubbelhopp")
+    labels.push({ x: f.x, y: f.y + 124, t, ttl: 45 });
 }
 function play() {
   if (start.disabled) return;
-  audio ??= new AudioContext();
-  audio.resume();
-  tone(260, 650);
+  startSound();
   game = new Game(big, +stocks.value, event, mode.selectedIndex);
+  game.sound = cue;
   state = "play";
   menu.hidden = overlay.hidden = true;
   el("help").textContent = "Ⅱ  Paus";
@@ -111,10 +84,11 @@ function pause(over = false) {
       : (game.fighters.find((f) => f.lives)!.big ? "Phille" : "Bobban") +
         " vinner!"
     : "Paus";
-  if (over) tone(220, 880, 0.55);
+  pauseSound(over);
 }
 function resume() {
   if (state === "paused") {
+    resumeSound();
     overlay.hidden = true;
     state = "play";
   }
@@ -126,6 +100,7 @@ el("help").onclick = () => {
 el("resume").onclick = resume;
 start.onclick = el("again").onclick = play;
 el("back").onclick = () => {
+  stopSound();
   state = "menu";
   menu.hidden = false;
   overlay.hidden = true;

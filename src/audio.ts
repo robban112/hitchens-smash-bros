@@ -1,0 +1,206 @@
+import type { Fighter } from "./game";
+const names = [
+  "arena",
+  "axe",
+  "sword",
+  "impact",
+  "guard",
+  "magic",
+  "blast",
+  "cheer",
+  "brew",
+  "golf",
+] as const;
+type Sample = (typeof names)[number];
+const context = new AudioContext();
+const music = context.createGain(),
+  effects = context.createGain(),
+  duck = context.createGain(),
+  limiter = context.createDynamicsCompressor();
+limiter.threshold.value = -8;
+limiter.ratio.value = 8;
+limiter.knee.value = 6;
+limiter.attack.value = 0.003;
+limiter.release.value = 0.15;
+music.connect(duck).connect(limiter);
+effects.connect(limiter);
+limiter.connect(context.destination);
+
+for (const [id, bus] of [
+  ["music", music],
+  ["effectsVolume", effects],
+] as const) {
+  const slider = document.getElementById(id) as HTMLInputElement;
+  const key = "kolosseum." + id;
+  try {
+    slider.value = localStorage.getItem(key) ?? slider.value;
+  } catch {}
+  bus.gain.value = slider.valueAsNumber / 100;
+  slider.oninput = () => {
+    bus.gain.setTargetAtTime(
+      slider.valueAsNumber / 100,
+      context.currentTime,
+      0.02,
+    );
+    try {
+      localStorage.setItem(key, slider.value);
+    } catch {}
+  };
+}
+const buffers = new Map<Sample, AudioBuffer>();
+let session = 0;
+let playing = new Set<AudioBufferSourceNode>();
+const ready = Promise.all(
+  names.map(async (name) => {
+    try {
+      const response = await fetch("/audio/" + name + ".mp3");
+      if (!response.ok) throw Error(String(response.status));
+      buffers.set(
+        name,
+        await context.decodeAudioData(await response.arrayBuffer()),
+      );
+    } catch (error) {
+      console.warn("Ljud saknas", name, error);
+    }
+  }),
+);
+function sample(name: Sample, gain: number, rate = 1, pan = 0, delay = 0) {
+  const data = buffers.get(name);
+  if (!data) return;
+  const source = context.createBufferSource(),
+    volume = context.createGain(),
+    stereo = context.createStereoPanner();
+  source.buffer = data;
+  source.loop = name === "arena";
+  source.playbackRate.value = rate;
+  volume.gain.value = gain;
+  stereo.pan.value = Math.max(-0.72, Math.min(0.72, pan));
+  source
+    .connect(volume)
+    .connect(stereo)
+    .connect(source.loop ? music : effects);
+  playing.add(source);
+  source.onended = () => playing.delete(source);
+  source.start(context.currentTime + delay);
+}
+function accent() {
+  const now = context.currentTime,
+    g = duck.gain;
+  g.cancelScheduledValues(now);
+  g.setTargetAtTime(0.45, now, 0.012);
+  g.setTargetAtTime(1, now + 0.095, 0.105);
+}
+export function stopSound() {
+  session++;
+  for (const s of playing) s.stop();
+  playing.clear();
+  duck.gain.cancelScheduledValues(context.currentTime);
+  duck.gain.value = 1;
+}
+export function resumeSound() {
+  void context.resume();
+}
+export function startSound() {
+  stopSound();
+  resumeSound();
+  const id = session;
+  void ready.then(() => {
+    if (id !== session) return;
+    sample("arena", 1.16);
+    sample("cheer", 0.32, 1.05);
+  });
+}
+export function pauseSound(over: boolean) {
+  if (!over) {
+    void context.suspend();
+    return;
+  }
+  stopSound();
+  sample("cheer", 0.86);
+  sample("guard", 0.42, 1.08);
+}
+export function cue(f: Fighter, kind: string) {
+  const p = f.x / 850,
+    big = f.big,
+    weapon = big ? "axe" : "sword",
+    v = 0.97 + Math.random() * 0.06;
+  switch (kind) {
+    case "swing": {
+      const n = f.action === "hit" ? f.lightIndex : 0;
+      const heavy = f.action === "heavy";
+      sample(weapon, heavy ? 0.49 : 0.31, v * (heavy ? 0.8 : 1 + n * 0.09), p);
+      if (f.action === "special" || f.action === "rise")
+        sample(weapon, 0.25, big ? 0.72 : 1.55, p, 0.08);
+      if (f.action === "dash" || f.action === "rise")
+        sample(big ? "impact" : "magic", 0.31, big ? 0.85 : 1.45, p);
+      break;
+    }
+    case "hit":
+    case "smash": {
+      const hard = kind === "smash";
+      sample(
+        "impact",
+        hard ? 0.99 : 0.78,
+        v * (hard ? 0.78 : big ? 0.95 : 1.22),
+        p,
+      );
+      sample("guard", hard ? 0.36 : 0.18, v * (big ? 0.67 : 1.32), p);
+      if (hard) {
+        sample("blast", 0.4, 1.5, p);
+        accent();
+      }
+      break;
+    }
+    case "charge":
+      sample("magic", 0.62, 0.65, p);
+      break;
+    case "golf":
+      sample("golf", 1.05, 1, p);
+      sample("sword", 0.46, 0.75, p);
+      accent();
+      break;
+    case "slam":
+      sample("blast", 0.84, 0.93, p);
+      sample("brew", 0.36, 1.28, p, 0.09);
+      accent();
+      break;
+    case "−9%":
+    case "100%!!":
+      sample("brew", 0.9, v, p);
+      break;
+    case "Dimma!":
+      sample("magic", 0.8, 0.78, p);
+      break;
+    case "roll":
+      sample("axe", 0.25, 1.69, p);
+      break;
+    case "jump":
+      sample("axe", 0.13, 1.8, p);
+      break;
+    case "Dubbelhopp":
+      sample("magic", 0.42, 1.72, p);
+      break;
+    case "Block!":
+      sample("guard", 0.73, 0.81 * v, p);
+      break;
+    case "Parering!":
+      sample("guard", 0.82, 1.17, p);
+      sample("magic", 0.75, 1.3, p);
+      accent();
+      break;
+    case "Sköldbrott!":
+      sample("guard", 0.8, 0.57, p);
+      sample("blast", 0.53, 1.6, p);
+      break;
+    case "Utslagen!":
+      sample("blast", 1, 0.84, p);
+      sample("cheer", 0.51, 1.14, 0, 0.14);
+      accent();
+      break;
+    case "throw":
+      sample("axe", 0.38, 1.18, p);
+      break;
+    default:
+      sample("magic", 0.72, 1.1, p);
+  }
+}
