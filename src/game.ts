@@ -62,6 +62,31 @@ const wings = [
   { ...claws[1], reach: 108 },
   { ...claws[2], motion: "stab", power: 10, reach: 127 },
 ];
+// Ratings use a 1–10 scale. The panther and owl share Thiccel's base stats.
+export const heroStats = [
+  { weight: 3, strength: 4, speed: 9, lift: -1 }, // Bobban
+  { weight: 10, strength: 10, speed: 2, lift: 1 }, // Phille
+  { weight: 5, strength: 6, speed: 6, lift: 2 }, // Bobbo
+  { weight: 1, strength: 5, speed: 10, lift: 0 }, // Thiccel
+  { weight: 9, strength: 8, speed: 4, lift: -1 }, // Hitchen
+  { weight: 4, strength: 3, speed: 8, lift: -1 }, // Ralle
+  { weight: 8, strength: 9, speed: 5, lift: 1 }, // Erik
+].map((stats) => {
+  const mobility = 11 - stats.weight;
+  const leap = mobility + stats.lift;
+  return {
+    ...stats,
+    mobility,
+    leap,
+    run: 4.25 + 0.35 * mobility,
+    jump: 12 + 0.16 * leap,
+    force: 1 + (stats.strength - 6) * 0.022,
+    resistance: 1 + (stats.weight - 5) * 0.025,
+    timing: 1 + (6 - stats.speed) * 0.035,
+  };
+});
+const heroFrames = (frames: number, id: number) =>
+  Math.max(1, Math.round(frames * heroStats[id === 7 ? 3 : id].timing));
 const heavies = [
   { wind: 16, recovery: 19, reach: 132, height: 88, damage: 20, power: 15 },
   { wind: 29, recovery: 33, reach: 173, height: 75, damage: 31, power: 22 },
@@ -71,21 +96,32 @@ const heavies = [
   { wind: 14, recovery: 21, reach: 173, height: 83, damage: 16, power: 14 },
   { wind: 24, recovery: 28, reach: 180, height: 119, damage: 26, power: 20 },
   { wind: 18, recovery: 21, reach: 250, height: 94, damage: 11, power: 19 },
-];
+].map((h, i) => ({
+  ...h,
+  wind: heroFrames(h.wind, i),
+  recovery: heroFrames(h.recovery, i),
+}));
 export function heavyMove(f: Fighter) {
   return heavies[f.owl ? 7 : f.hero];
 }
+const chains = [
+  dagger,
+  axe,
+  staff,
+  claws,
+  [axe[0], dagger[2], axe[2]],
+  [dagger[0], claws[1], { ...dagger[3], reach: 146 }],
+  [axe[0], axe[1], { ...axe[2], reach: 159 }],
+  wings,
+].map((moves, i) =>
+  moves.map((m) => ({
+    ...m,
+    wind: heroFrames(m.wind, i),
+    duration: heroFrames(m.duration, i),
+  })),
+);
 export function lightMoves(hero: boolean | number, owl = false) {
-  if (owl) return wings;
-  return [
-    dagger,
-    axe,
-    staff,
-    claws,
-    [axe[0], dagger[2], axe[2]],
-    [dagger[0], claws[1], { ...dagger[3], reach: 146 }],
-    [axe[0], axe[1], { ...axe[2], reach: 159 }],
-  ][+hero];
+  return chains[owl ? 7 : +hero];
 }
 type Strike = (typeof dagger)[number];
 export function fighter(hero: number | boolean, side: number, lives: number) {
@@ -189,14 +225,14 @@ export function arc(f: Fighter) {
   const [wind, frames, rest, length, from, to, damage, power, angle] = row;
   const id = f.owl ? 7 : f.hero;
   return {
-    wind: wind + [0, 4, 2, -1, 3, 0, 2, 0][id],
+    wind: heroFrames(wind + [0, 4, 2, -1, 3, 0, 2, 0][id], id),
     frames,
-    rest: rest + [0, 5, 2, 0, 3, 0, 3, 1][id],
+    rest: heroFrames(rest + [0, 5, 2, 0, 3, 0, 3, 1][id], id),
     length: length + [0, 22, 27, -6, 10, 18, 24, 9][id],
     from,
     to,
     damage: damage + [0, 4, 1, 1, 2, 0, 3, -1][id],
-    power: power * (f.big ? 1.12 : 1),
+    power,
     angle,
   };
 }
@@ -490,7 +526,8 @@ export class Game {
     let v =
       power *
       (1 + o.damage / 89) *
-      (o.big ? 0.88 - Math.min(0.14, o.damage * 0.001) : 1) *
+      (heroStats[f.hero].force / heroStats[o.hero].resistance) *
+      (o.big ? 1 - Math.min(0.14, o.damage * 0.001) : 1) *
       (f.giant ? 1.28 : 1);
     const steering = Number(o.prev.has("up")) - Number(o.prev.has("down"));
     const angle =
@@ -612,7 +649,7 @@ export class Game {
       if (f.hopWindow) {
         f.hopWindow--;
         if (!held("jump") && !held("wHeld") && f.vy > 0) {
-          f.vy = Math.min(f.vy, 7);
+          f.vy = Math.min(f.vy, heroStats[f.hero].jump * 0.54);
           f.hopWindow = 0;
         }
       }
@@ -752,13 +789,13 @@ export class Game {
                 f.air = 0;
                 f.flip = 22;
                 this.emit(f, "Dubbelhopp");
-                f.vy = offstage ? 19 : 15;
+                f.vy = heroStats[f.hero].jump + (offstage ? 6 : 2);
                 if (offstage && f.move === "dash") {
                   f.anim = 0;
                   f.move = "";
                 }
               } else {
-                f.vy = 13;
+                f.vy = heroStats[f.hero].jump;
                 f.hopWindow = 7;
                 this.sound(f, "jump");
               }
@@ -999,17 +1036,7 @@ export class Game {
         )
           f.vx +=
             (dx *
-              (returning
-                ? f.big
-                  ? 8
-                  : 9
-                : f.hero === 3
-                  ? 7.4
-                  : f.hero === 2
-                    ? 5.7
-                    : f.big
-                      ? 4.6
-                      : 6.7) *
+              (heroStats[f.hero].run + (returning ? 3 : 0)) *
               (f.blocking || f.charge ? 0.23 : 1) -
               f.vx) *
             0.58;

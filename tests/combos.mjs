@@ -1,3 +1,4 @@
+import { heavyMove } from "../src/game.ts";
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -44,7 +45,7 @@ try {
       await press(["s", "k"], 3);
       await advance(12);
     }
-    const wind = [16, 29, 24, 19, 18][i];
+    const wind = heavyMove({ hero: Math.min(i, 3), owl: i === 4 }).wind;
     await press(["l"], wind - 7);
     const shot = async (label) =>
       page.screenshot({

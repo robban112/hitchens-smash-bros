@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, floors, bounds } from "../src/game.ts";
+import { Game, floors, bounds, lightMoves, heroStats } from "../src/game.ts";
 test("jump and drop through elevated platforms", () => {
   const g = new Game(),
     f = g.fighters[0];
@@ -70,10 +70,12 @@ test("both fighters jump again in midair, no third jump until landing", () => {
     assert.equal(f.air, 1);
     step();
     step("jump");
-    assert.ok(f.vy > 14 && f.flip > 0);
+    const airSpeed = heroStats[f.hero].jump + 2 - 0.55;
+    assert.equal(f.vy, airSpeed);
+    assert.ok(f.flip > 0);
     step();
     step("jump");
-    assert.ok(f.vy < 14);
+    assert.ok(f.vy < airSpeed);
     for (let i = 0; i < 70; i++) step();
     assert.equal(f.air, 1);
   }
@@ -109,7 +111,8 @@ test("held shield staggers the attacker, allowing the blocker to punish", () => 
   assert.equal(a.stun, 14);
   assert.equal(b.damage, 0);
   assert.equal(b.blocks, 2);
-  for (let i = 0; i < 7; i++) g.step(new Set(["hit"]), new Set(["hit"]));
+  for (let i = 0; i < lightMoves(b.hero)[0].wind; i++)
+    g.step(new Set(["hit"]), new Set(["hit"]));
   assert.ok(a.damage > 0);
   assert.equal(b.damage, 0);
 });
