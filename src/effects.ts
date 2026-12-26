@@ -1,5 +1,12 @@
 import { fx as c, oval, text } from "./arena";
-import { heavyMove, lightMoves, bounds, type Fighter } from "./game";
+import {
+  arc,
+  arcAngle,
+  heavyMove,
+  lightMoves,
+  bounds,
+  type Fighter,
+} from "./game";
 const tau = 2 * Math.PI;
 function shard(
   x: number,
@@ -169,6 +176,64 @@ export function spell(
   c.lineCap = "round";
   c.shadowColor = color;
   c.shadowBlur = 10;
+  const stroke = arc(f);
+  if (stroke) {
+    const age = stroke.frames + stroke.rest - f.anim,
+      tip = arcAngle(stroke, age);
+    c.translate(0, -42);
+    if (f.wind) {
+      c.globalAlpha = 0.6 * (1 - f.wind / stroke.wind);
+      for (let i = 0; i < 5; i++)
+        shard(
+          Math.cos(tip) * 52,
+          -Math.sin(tip) * 52,
+          tick * 0.15 + i * 1.25,
+          12,
+          3,
+          bright,
+        );
+    } else {
+      c.globalAlpha = Math.max(0, Math.min(1, (stroke.frames + 4 - age) / 5));
+      const tipX = Math.cos(tip) * stroke.length,
+        tipY = -Math.sin(tip) * stroke.length;
+      const start = arcAngle(stroke, age - 3);
+      const offsets = f.hero === 3 ? [-17, -8, 0] : [0];
+      for (const offset of offsets) {
+        const r = stroke.length + offset;
+        for (const [width, col] of [
+          [f.big ? 23 : f.hero === 3 ? 6 : 13, color],
+          [f.big ? 6 : 3, bright],
+        ] as const) {
+          c.beginPath();
+          c.arc(0, 0, r, -start, -tip, tip > start);
+          c.strokeStyle = col;
+          c.lineWidth = width;
+          c.stroke();
+        }
+      }
+      c.rotate(-tip);
+      if (f.hero === 2) {
+        for (let i = 0; i < 6; i++)
+          shard(
+            stroke.length,
+            0,
+            (i * Math.PI) / 3 + tick * 0.1,
+            24,
+            7,
+            i % 2 ? color : bright,
+          );
+        oval(c, stroke.length, 0, 9, 9, "#fff");
+      } else {
+        shard(stroke.length, 0, 0, f.big ? 57 : 47, f.big ? 10 : 5, bright);
+      }
+      c.rotate(tip);
+      if (f.big)
+        for (let i = 0; i < 5; i++)
+          shard(tipX, tipY, i * 1.26 + tick * 0.1, 18, 4, color);
+    }
+    c.restore();
+    return;
+  }
   if (m === "heavy") {
     const h = heavyMove(f),
       t = 1 - f.anim / h.recovery,

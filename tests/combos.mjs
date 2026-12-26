@@ -14,6 +14,11 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.argv[2] || "http://127.0.0.1:5183/");
     await page.waitForSelector("#start:enabled");
+    if (!i) {
+      await page.click("#help");
+      await page.screenshot({ path: "test-results/controls.png" });
+      await page.keyboard.press("Escape");
+    }
     await page.selectOption("#mode", { index: 4 });
     await page.click("#" + (id === "owl" ? "cat" : id));
     await page.click("#start");
@@ -50,6 +55,13 @@ try {
     await advance(8);
     await shot("impact");
     await advance(38);
+    await press(["w", "j"], [8, 12, 10, 7, 8][i]);
+    await shot("upper");
+    await advance(30);
+    await press(["Space"], 8);
+    await press(["s", "j"], [11, 15, 13, 10, 11][i]);
+    await shot("spike");
+    await advance(52);
     if (i >= 3) {
       await press(["d", "k"], i === 3 ? 12 : 8);
       await shot("flight");

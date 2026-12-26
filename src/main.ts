@@ -9,7 +9,7 @@ import { Bursts, spell } from "./effects";
 import "./style.css";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { Game, fighter, floors, type Fighter } from "./game";
+import { arc, Game, fighter, floors, type Fighter } from "./game";
 import { drawDrop, drawBarrel, icons, showGuide } from "./pickups";
 import { animateLight } from "./weapon";
 import { arena, fx as c, bg, rect, text, oval, platform } from "./arena";
@@ -34,8 +34,8 @@ const opponent = el("opponent") as HTMLSelectElement;
 names.forEach((name, i) => opponent.add(new Option(name, String(i))));
 document.querySelector("tbody")!.innerHTML = [
   "Rörelse|W A S D|Vänster spak",
-  "Hoppa / dubbelhoppa|Mellanslag × 2|A / ✕ × 2",
-  "Lätt attack · tryck i följd|J|X / □",
+  "Kort / högt hopp|Tryck / håll mellanslag|Tryck / håll A / ✕",
+  "Lätt attack / luftattack|Riktning + J|Spak + X / □",
   "Special|K|B / ○",
   "Tung attack|L|Y / △",
   "Sköld|Skift|LT / L2",
@@ -323,6 +323,7 @@ function model(name: string, original: T.Object3D, alternate: number) {
     } else if (
       f?.anim &&
       !f.flip &&
+      !arc(f) &&
       !["heavy", "pounce", "dive"].includes(f.action)
     ) {
       const progress = f.wind ? 0 : 1 - f.anim / 10;
@@ -491,7 +492,7 @@ function draw() {
         .slice(0, i)
         .filter((o) => o.hero === f.hero).length;
       models[variant][f.owl ? 4 : f.hero](x, y, zoom * 32 * size, f.dir, f);
-      if (f.impact) {
+      if (f.impact && f.stun) {
         oval(c, x, y - 46 * zoom, 54 * zoom, 54 * zoom, "#fffbb0aa");
       }
       if (f.blocking || f.inv) {

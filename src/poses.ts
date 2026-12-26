@@ -1,5 +1,5 @@
 import type { Object3D } from "three";
-import { heavyMove, lightMoves, type Fighter } from "./game";
+import { arc, arcAngle, heavyMove, lightMoves, type Fighter } from "./game";
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
 
@@ -98,6 +98,66 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
         return;
       }
       const m = f.action;
+      const stroke = arc(f);
+      if (stroke) {
+        const age = stroke.frames + stroke.rest - f.anim;
+        const theta = arcAngle(stroke, age);
+        const pull = smooth(1 - f.wind / stroke.wind),
+          extend = pull * smooth(f.anim / stroke.rest);
+        const aim = Math.atan2(Math.sin(theta), Math.cos(theta));
+        const low = m === "sweep",
+          above = m === "upper" || m === "juggle";
+        spine.rotation.z =
+          extend *
+          (low
+            ? -0.42
+            : above
+              ? 0.26
+              : m === "spike"
+                ? -0.91
+                : m === "back"
+                  ? 0.63
+                  : -0.22);
+        spine.position.y -= low ? 0.29 * extend : 0;
+        head.rotation.z = -spine.rotation.z * 0.7;
+        const attackingBack = m === "back";
+        const hand = attackingBack && second ? back : arm;
+        const weapon = attackingBack && second ? second : blade;
+        const shoulderAngle =
+          aim + (attackingBack && second ? 2.16 : 1.04) - spine.rotation.z;
+        hand.rotation.z = shoulderAngle * extend;
+        hand.position.x +=
+          Math.cos(theta) * extend * (attackingBack ? 0.9 : 0.34);
+        hand.position.z += 0.45 * extend;
+        weapon.rotation.z =
+          (aim - Math.PI / 2) * extend - hand.rotation.z - spine.rotation.z;
+        if (mage) {
+          blade.position.y += 0.4 * extend;
+          left.rotation.z = -1.24 * extend;
+        }
+        if (cat) {
+          jaw.rotation.x = 0.46 * extend;
+          right.rotation.z = 0.4 * extend;
+        }
+        if (f.owl) {
+          back.rotation.z = -hand.rotation.z;
+          left.rotation.z = -0.42 * extend;
+        }
+        if (f.big) {
+          back.position.x += 0.85 * extend;
+          back.rotation.z = hand.rotation.z + 0.54 * extend;
+        }
+        if (m === "air") {
+          spine.rotation.y =
+            2 *
+            Math.PI *
+            clamp(age / stroke.frames) *
+            smooth(f.anim / stroke.rest);
+        }
+        knees[0].rotation.z = 0.62 * extend;
+        knees[1].rotation.z = -0.41 * extend;
+        return;
+      }
       if (m === "pounce" || m === "dive") {
         const air = f.wind ? 1 : smooth(f.anim / 10);
         spine.rotation.z = -(f.owl ? (f.wind > 10 ? 0.35 : 1.12) : 0.9) * air;

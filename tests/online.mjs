@@ -50,6 +50,18 @@ try {
   await a.click("#ready");
   await b.waitForSelector("#lobby:not([open])", { state: "attached" });
   console.log("Direct connection, character and life settings OK");
+  await a.evaluate(() => {
+    const ctx = document.querySelector("#effects").getContext("2d");
+    const draw = ctx.arc.bind(ctx);
+    ctx.arc = (x, y, r, ...args) => {
+      if (r === 129) document.body.dataset.launch = "yes";
+      draw(x, y, r, ...args);
+    };
+  });
+  await b.keyboard.down("KeyW");
+  await b.keyboard.press("KeyJ", { delay: 95 });
+  await b.keyboard.up("KeyW");
+  await a.waitForSelector("body[data-launch=yes]");
   await b.keyboard.down("KeyA");
   await b.waitForTimeout(1000);
   await b.keyboard.up("KeyA");
