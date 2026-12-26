@@ -114,6 +114,7 @@ export class Game {
   shots: { x: number; y: number; d: number; f: Fighter }[] = [];
   lives: number;
   emit: EventFn;
+  sound: EventFn = () => {};
   difficulty: number;
   constructor(
     big = false,
@@ -211,6 +212,7 @@ export class Game {
     o.launch = launch;
     o.ground = -1;
     this.emit(o, "+" + Math.round(dmg) + "%");
+    this.sound(f, power >= 12 ? "smash" : "hit");
   }
   step(keys: Keys, second = this.bot()) {
     if (this.fighters.some((f) => !f.lives)) return;
@@ -294,6 +296,7 @@ export class Game {
         if (tap("dodge") && (f.ground >= 0 || !f.used) && !f.cd) {
           f.used = f.ground < 0;
           f.roll = 12;
+          this.sound(f, "roll");
           f.inv = Math.max(12, f.inv);
           f.cd = 28;
           f.vx = f.dir * 11;
@@ -311,7 +314,10 @@ export class Game {
                 f.flip = 22;
                 this.emit(f, "Dubbelhopp");
                 f.vy = 15;
-              } else f.vy = 13;
+              } else {
+                f.vy = 13;
+                this.sound(f, "jump");
+              }
               f.ground = -1;
             }
           }
@@ -322,10 +328,14 @@ export class Game {
               else f.charge++;
             } else if (held("ult") && f.meter >= 100) {
               if (f.big) move = "beer";
-              else f.charge = 1;
+              else {
+                f.charge = 1;
+                this.sound(f, "charge");
+              }
             } else if (held("use") && f.barrel) {
               this.shots.push({ x: f.x, y: f.y + 30, d: f.dir, f });
               f.barrel = false;
+              this.sound(f, "throw");
             } else if (tap("grab")) move = "grab";
             else if (held("special"))
               move = held("up")
@@ -406,7 +416,23 @@ export class Game {
     // Read both players' defenses before resolving strikes, even on the last windup frame.
     this.fighters.forEach((f, i) => {
       const o = this.fighters[1 - i];
+      if (
+        !f.stun &&
+        f.wind ===
+          Math.min(
+            f.big ? 7 : 4,
+            f.action === "hit"
+              ? lightMoves(f.big)[f.lightIndex].wind
+              : f.big
+                ? 7
+                : 3,
+          ) &&
+        !["down", "beer", "golf"].includes(f.move)
+      )
+        this.sound(f, "swing");
       if (!f.stun && f.wind && !--f.wind) {
+        if (f.move === "beer") this.sound(f, "slam");
+        if (f.move === "golf") this.sound(f, "golf");
         let m = f.move,
           dist = o.x - f.x,
           beer = m === "beer",

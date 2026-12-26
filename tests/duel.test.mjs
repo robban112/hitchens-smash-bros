@@ -184,3 +184,22 @@ test("blocking the opener clears a queued follow-up", () => {
   assert.equal(a.lightWindow, 0);
   assert.equal(a.queuedLight, false);
 });
+
+test("a missed swing, a clean hit and a shield clash have distinct audio cues", () => {
+  for (const result of ["miss", "hit", "block"]) {
+    const cues = [],
+      g = new Game(),
+      [a, b] = g.fighters;
+    g.sound = (_, kind) => cues.push(kind);
+    g.emit = (_, label) => {
+      if (label === "Block!") cues.push("block");
+    };
+    if (result !== "miss") b.x = a.x + 55;
+    for (let i = 0; i < 10; i++)
+      g.step(
+        new Set(i === 7 ? ["hit"] : []),
+        new Set(result === "block" ? ["shield"] : []),
+      );
+    assert.deepEqual(cues, result === "miss" ? ["swing"] : ["swing", result]);
+  }
+});
