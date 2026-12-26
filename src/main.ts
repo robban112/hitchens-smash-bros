@@ -1,9 +1,12 @@
+import { lobby } from "./lobby";
+import { Duel } from "./duel";
+
 import { cue, startSound, stopSound, resumeSound, pauseSound } from "./audio";
 import { Bursts, spell } from "./effects";
 import "./style.css";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { Game, floors, items, type Fighter } from "./game";
+import { Game, fighter, floors, items, type Fighter } from "./game";
 import { animateLight } from "./weapon";
 import { arena, fx as c, bg, rect, text, oval, platform } from "./arena";
 const el = (s: string) => document.getElementById(s)!;
@@ -56,12 +59,16 @@ function event(f: Fighter, t: string) {
   if (t !== "Utslagen!" && t !== "Dubbelhopp")
     labels.push({ x: f.x, y: f.y + 124, t, ttl: 45 });
 }
+let duel: Duel | undefined;
 function play() {
   if (start.disabled) return;
   startSound();
   game = new Game(big, +stocks.value, event, mode.selectedIndex);
   game.sound = cue;
   state = "play";
+  el("online").hidden = true;
+  el("again").hidden = false;
+  el("back").textContent = "Välj hjälte";
   menu.hidden = overlay.hidden = true;
   el("help").textContent = "Ⅱ  Paus";
   labels = [];
@@ -73,6 +80,15 @@ function play() {
 }
 function pause(over = false) {
   if (state !== "play") return;
+  if (duel && !over) {
+    if (overlay.hidden) {
+      overlay.hidden = false;
+      el("message").textContent = "Duellen fortsätter";
+      el("resume").hidden = false;
+      keys.clear();
+    } else overlay.hidden = true;
+    return;
+  }
   state = over ? "over" : "paused";
   jumpPresses = lightPresses = 0;
   keys.clear();
@@ -87,6 +103,10 @@ function pause(over = false) {
   pauseSound(over);
 }
 function resume() {
+  if (duel && state === "play") {
+    overlay.hidden = true;
+    return;
+  }
   if (state === "paused") {
     resumeSound();
     overlay.hidden = true;
@@ -99,12 +119,20 @@ el("help").onclick = () => {
 };
 el("resume").onclick = resume;
 start.onclick = el("again").onclick = play;
-el("back").onclick = () => {
+function home() {
   stopSound();
+  duel = undefined;
+  el("online").hidden = false;
   state = "menu";
   menu.hidden = false;
   overlay.hidden = true;
   el("help").textContent = "⌨  Kontroller";
+}
+el("back").onclick = () => {
+  if (duel) {
+    if (state === "over") online.back();
+    else online.leave();
+  } else home();
 };
 const bindings: Record<string, string> = {
   KeyW: "up",
@@ -123,7 +151,7 @@ const bindings: Record<string, string> = {
   KeyI: "use",
 };
 window.onkeydown = (e) => {
-  if (dialog.open) return;
+  if (document.querySelector("dialog[open]")) return;
   if (e.code === "Escape" && !e.repeat) {
     if (state === "play") pause();
     else resume();
@@ -147,7 +175,10 @@ window.onkeydown = (e) => {
   }
 };
 window.onkeyup = (e) => keys.delete(bindings[e.code]);
-window.onblur = () => pause();
+window.onblur = () => {
+  keys.clear();
+  if (!duel) pause();
+};
 function pad(index: number) {
   let p = Array.from(navigator.getGamepads?.() ?? []).filter(Boolean)[index],
     k = new Set<string>();
@@ -196,8 +227,20 @@ light.position.set(-4, 6, 6);
 rim.position.set(1, 4, -4);
 scene.add(light, rim, new T.HemisphereLight(0xfffaff, 0xffcded, 1.8));
 const loader = new GLTFLoader();
-async function model(name: string) {
+const roots: T.Object3D[] = [];
+async function model(name: string, alternate = false) {
   const obj = (await loader.loadAsync("/" + name + ".glb")).scene;
+  roots.push(obj);
+  if (alternate)
+    obj.traverse((node) => {
+      if (
+        node instanceof T.Mesh &&
+        /^(1564db|30edff|df342c|ff7729)$/i.test(node.material.name)
+      ) {
+        node.material = node.material.clone();
+        node.material.color.offsetHSL(0.36, 0, 0);
+      }
+    });
   scene.add(obj);
   let get = (id: string) => obj.getObjectByName(name + id)!;
   const shoulder = get("Arm").position.clone();
@@ -267,10 +310,26 @@ async function model(name: string) {
       f?.lives !== 0 && !(f?.ghost && Math.floor(clock * 10) % 6 !== 0);
   };
 }
-let models = await Promise.all(["bobban", "phille"].map(model));
+let models = await Promise.all(
+  ["bobban", "phille", "bobban", "phille"].map((n, i) => model(n, i >= 2)),
+);
+const online = lobby(
+  (first, second, lives) => {
+    play();
+    game = new Game(first, lives, event, 1);
+    game.fighters[1] = fighter(second, 1, lives);
+    duel = new Duel(game, online.room!, event);
+    el("help").textContent = "Meny";
+    el("again").hidden = true;
+    el("back").textContent = "Lämna rum";
+  },
+  home,
+  (m) => duel?.receive(m),
+);
 start.disabled = false;
 start.textContent = "Starta duell  ›";
 function draw() {
+  for (const root of roots) root.visible = false;
   c.clearRect(0, 0, 1600, 900);
   if (state === "menu") {
     for (let i = 0; i < 2; i++) {
@@ -311,7 +370,13 @@ function draw() {
         y = Y(f.y),
         size = f.giant ? 2 : 1,
         clr = i ? "#ff785f" : "#52e0ff";
-      models[+f.big](x, y, zoom * 32 * size, f.dir, f);
+      models[+f.big + (a.big === b.big && i === 1 ? 2 : 0)](
+        x,
+        y,
+        zoom * 32 * size,
+        f.dir,
+        f,
+      );
       if (!f.lives) return;
       if (f.blocking || f.inv) {
         oval(c, x, y - 46 * zoom, 55 * zoom, 56 * zoom, "#6adaff33");
@@ -350,11 +415,15 @@ function draw() {
         c,
         f.charge
           ? "GOLF " + Math.round((100 * f.charge) / 80) + "%"
-          : i
-            ? mode.selectedIndex === 4
-              ? "P2"
-              : "DATOR"
-            : "P1",
+          : duel
+            ? i === Number(!online.room?.host)
+              ? "DU"
+              : "MOTST."
+            : i
+              ? mode.selectedIndex === 4
+                ? "P2"
+                : "DATOR"
+              : "P1",
         x,
         y - zoom * 101 * size,
         18,
@@ -393,9 +462,15 @@ function draw() {
     text(c, "VS", 800, 88, 42, "#ffdc62");
     text(
       c,
-      mode.selectedIndex === 4
-        ? "P2 · Handkontroll"
-        : "J Slå   •   K Special   •   L Tung   •   Q Ultimat   •   Esc Paus",
+      duel
+        ? online.seconds
+          ? "Datorn tar över • " + online.seconds + " s kvar"
+          : "ONLINE   •   " +
+            (online.room?.host ? "Du är P1" : "Du är P2") +
+            "   •   Esc Meny"
+        : mode.selectedIndex === 4
+          ? "P2 · Handkontroll"
+          : "J Slå   •   K Special   •   L Tung   •   Q Ultimat   •   Esc Paus",
       800,
       871,
       21,
@@ -408,7 +483,7 @@ function loop(ms: number) {
   acc += Math.min(0.08, clock - last);
   last = clock;
   let p = pad(0);
-  if (!dialog.open) {
+  if (!document.querySelector("dialog[open]")) {
     if (state === "menu") {
       if (
         (p.has("left") && !prevPad.has("left")) ||
@@ -434,10 +509,13 @@ function loop(ms: number) {
         keys.add("hitPress");
         lightPresses--;
       }
-      game.step(
-        mode.selectedIndex === 4 ? keys : new Set([...keys, ...p]),
-        mode.selectedIndex === 4 ? p : undefined,
-      );
+      if (duel)
+        duel.step(overlay.hidden ? new Set([...keys, ...p]) : new Set());
+      else
+        game.step(
+          mode.selectedIndex === 4 ? keys : new Set([...keys, ...p]),
+          mode.selectedIndex === 4 ? p : undefined,
+        );
       keys.delete("jumpPress");
       keys.delete("hitPress");
       labels = labels.filter((l) => --l.ttl > 0);
@@ -445,8 +523,10 @@ function loop(ms: number) {
       if (
         game.fighters.some((f) => !f.lives) &&
         !bursts.list.some((b) => b.kind === "Utslagen!" && b.age < 44)
-      )
+      ) {
         pause(true);
+        if (duel) el("back").textContent = "Till lobbyn";
+      }
     }
   }
   draw();

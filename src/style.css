@@ -262,3 +262,55 @@ strong {
   accent-color: #ffcf45;
   cursor: pointer;
 }
+#online,
+#ready,
+#create,
+#join {
+  background: #ffcf45;
+  color: #28182d;
+  font-weight: 900;
+}
+#online {
+  margin-right: 0.5cqw;
+}
+#lobby {
+  width: 37cqw;
+}
+#lobby h2 {
+  margin: 0.5cqw 0 1.5cqw;
+}
+#lobby p {
+  text-align: center;
+  color: #e4def7;
+}
+#lobby button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+#code,
+#roomCode {
+  font: 800 1.35cqw monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+}
+#code {
+  background: #0e0c21;
+  padding: 0.72cqw;
+  width: 17cqw;
+  border: 1px solid #8381a8;
+  border-radius: 0.6cqw;
+}
+#peer {
+  margin: 1cqw 0;
+  color: #7af7ff;
+}
+#lobby select {
+  pointer-events: auto;
+}
+#lobby button {
+  margin: 0.3cqw;
+}
+#lobby input::placeholder {
+  font-size: 1cqw;
+}
