@@ -106,7 +106,7 @@ test("held shield staggers the attacker, allowing the blocker to punish", () => 
   b.x = a.x + 50;
   for (let i = 0; i < 9; i++)
     g.step(new Set(i >= 6 ? ["hit"] : []), new Set(["shield"]));
-  assert.equal(a.stun, 26);
+  assert.equal(a.stun, 14);
   assert.equal(b.damage, 0);
   assert.ok(b.guard < 90);
   for (let i = 0; i < 7; i++) g.step(new Set(["hit"]), new Set(["hit"]));
