@@ -74,6 +74,10 @@ function event(f: Fighter, t: string) {
     return;
   }
   labels.push({ x: f.x, y: f.y + 124, t, ttl: 45 });
+  if (t === "Block!" || t === "Parering!") {
+    tone(t === "Block!" ? 510 : 1020, 220, 0.19);
+    return;
+  }
   tone(t.startsWith("+") ? 230 : 610, 52);
 }
 function play() {
@@ -329,6 +333,31 @@ function draw() {
         c.stroke();
       }
       spell(f, x, y, zoom * size, game.tick);
+      if (f.stun) {
+        const top = y - zoom * 96 * size;
+        const width = 64 * zoom;
+        rect(c, x - width / 2 - 2, top - 2, width + 4, 10, "#21112c", 4);
+        rect(
+          c,
+          x - width / 2,
+          top,
+          (width * f.stun) / f.stunLength,
+          6,
+          "#ffcc39",
+          3,
+        );
+        for (let j = 0; j < 3; j++) {
+          const angle = game.tick * 0.19 + (j * 2 * Math.PI) / 3;
+          text(
+            c,
+            "★",
+            x + Math.cos(angle) * zoom * 34,
+            top + zoom * (16 + 5 * Math.sin(angle)),
+            zoom * 15,
+            "#ffdc45",
+          );
+        }
+      }
       text(
         c,
         f.charge
