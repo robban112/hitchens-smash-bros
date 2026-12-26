@@ -47,13 +47,26 @@ const axe = [
   },
   { motion: "chop", wind: 11, duration: 37, damage: 18, power: 16, reach: 125 },
 ];
-export function lightMoves(big: boolean) {
-  return big ? axe : dagger;
+const staff = [
+  { ...axe[0], motion: "stab", damage: 8 },
+  axe[1],
+  { ...dagger[3], reach: 142 },
+];
+const claws = [
+  { ...dagger[0], duration: 11 },
+  { ...dagger[1], duration: 12 },
+  { ...dagger[3], motion: "lift", wind: 5 },
+];
+export function lightMoves(hero: boolean | number) {
+  return [dagger, axe, staff, claws][+hero];
 }
 type Strike = (typeof dagger)[number];
-export function fighter(big: boolean, side: number, lives: number) {
+export function fighter(hero: number | boolean, side: number, lives: number) {
   return {
-    big,
+    hero: +hero,
+    big: +hero === 1,
+    owl: false,
+    morph: 0,
     x: side * 195,
     y: 0,
     dir: -side,
@@ -113,13 +126,13 @@ export class Game {
   fighters: Fighter[];
   tick = 0;
   drop: number[] = [];
-  shots: { x: number; y: number; d: number; f: Fighter }[] = [];
+  shots: { x: number; y: number; d: number; kind?: string; f: Fighter }[] = [];
   lives: number;
   emit: EventFn;
   sound: EventFn = () => {};
   difficulty: number;
   constructor(
-    big = false,
+    hero: number | boolean = false,
     lives = 3,
     emit: EventFn = () => {},
     difficulty = 1,
@@ -127,7 +140,7 @@ export class Game {
     this.lives = lives;
     this.emit = emit;
     this.difficulty = difficulty;
-    this.fighters = [fighter(big, -1, lives), fighter(!big, 1, lives)];
+    this.fighters = [fighter(hero, -1, lives), fighter(+hero ^ 1, 1, lives)];
   }
   bot() {
     let [o, f] = this.fighters,
@@ -157,6 +170,21 @@ export class Game {
       if (this.difficulty > 1 && o.wind > 0 && t % 10 < this.difficulty * 2)
         press("shield");
     } else if (Math.abs(dx) > 148 && t % 87 === 1) press("special");
+    if (
+      !returnHome &&
+      !f.cd &&
+      Math.abs(dx) > 180 &&
+      Math.abs(dy) < 56 &&
+      t % 62 === 0 &&
+      (f.hero === 2 || f.owl)
+    ) {
+      k.clear();
+      press("special");
+    }
+    if (f.hero === 3 && !f.morph && !returnHome && t % 240 === 60) {
+      press("down");
+      press("special");
+    }
     if (f.barrel) press("use");
     return k;
   }
@@ -264,6 +292,7 @@ export class Game {
         "parry",
         "boost",
         "giant",
+        "morph",
         "ghost",
         "wings",
         "roll",
@@ -334,7 +363,9 @@ export class Game {
               if (!held("ult") || f.charge >= 80) move = "golf";
               else f.charge++;
             } else if (held("ult") && f.meter >= 100) {
-              if (f.big) move = "beer";
+              if (f.hero === 2) move = "nova";
+              else if (f.hero === 3) move = "eclipse";
+              else if (f.big) move = "beer";
               else {
                 f.charge = 1;
                 this.sound(f, "charge");
@@ -357,34 +388,39 @@ export class Game {
               move = "upper";
             else if (f.queuedLight) move = "hit";
             if (move) {
+              if (move === "down" && f.hero === 3 && f.morph) move = "";
               if (move === "rise" && f.rose && f.ground < 0) move = "";
               if (move) {
-                let ult = move === "beer" || move === "golf";
+                let ult = ["beer", "golf", "nova", "eclipse"].includes(move);
                 if (ult) f.meter = 0;
                 f.move = f.action = move;
                 f.wind =
-                  move === "beer"
-                    ? 28
-                    : move === "heavy"
-                      ? 14
-                      : move === "golf"
-                        ? 2
-                        : f.big
-                          ? 7
-                          : 3;
+                  move === "nova" || move === "eclipse"
+                    ? 16
+                    : move === "beer"
+                      ? 28
+                      : move === "heavy"
+                        ? 14
+                        : move === "golf"
+                          ? 2
+                          : f.big
+                            ? 7
+                            : 3;
                 f.cd =
                   f.wind +
                   (ult
                     ? 35
                     : move === "down"
-                      ? 60
+                      ? f.hero === 3
+                        ? 12
+                        : 60
                       : move === "hit" && !f.big
                         ? 10
                         : 21);
                 f.anim = f.wind + 10;
                 f.queuedLight = false;
                 if (move === "hit") {
-                  const moves = lightMoves(f.big);
+                  const moves = lightMoves(f.hero);
                   f.lightIndex = f.lightWindow ? f.lightIndex + 1 : 0;
                   const strike = moves[f.lightIndex];
                   f.wind = strike.wind;
@@ -396,14 +432,34 @@ export class Game {
                   if (f.lightIndex && gap > 48 && gap < 145)
                     f.vx = f.dir * Math.min(9, (gap - 48) / 3);
                 } else f.lightWindow = 0;
+                if (move === "nova") this.emit(f, "Brb vänta");
+                if (move === "eclipse") this.emit(f, "Månförmörkelse!");
                 if (move === "beer") this.emit(f, "100%!!");
                 if (move === "rise") {
                   f.rose = true;
                   f.vy = offstage ? 20 : 16;
                   f.ground = -1;
                 }
-                if (move === "dash") f.vx = f.dir * (f.big ? 11 : 16);
-                if (move === "down") {
+                if (move === "dash") {
+                  if (f.hero === 2) {
+                    f.x += f.dir * 145;
+                    f.inv = Math.max(f.inv, 10);
+                    f.vx = 0;
+                  } else
+                    f.vx =
+                      f.dir *
+                      (f.hero === 3 ? (f.owl ? 21 : 18) : f.big ? 11 : 16);
+                }
+                if (move === "down" && f.hero === 3) {
+                  f.owl = !f.owl;
+                  f.morph = 90;
+                  this.emit(f, f.owl ? "Uggla" : "Panter");
+                  this.sound(f, "shift");
+                } else if (move === "down" && f.hero === 2) {
+                  f.inv = Math.max(f.inv, 32);
+                  this.emit(f, "Arkan barriär");
+                  this.sound(f, "shift");
+                } else if (move === "down") {
                   if (f.big) f.damage = Math.max(0, f.damage - 9);
                   else f.inv = Math.max(f.inv, 23);
                   this.emit(f, f.big ? "−9%" : "Dimma!");
@@ -416,7 +472,17 @@ export class Game {
         if (!f.roll && (f.move !== "dash" || !f.anim))
           f.vx +=
             (dx *
-              (returning ? (f.big ? 8 : 9) : f.big ? 4.6 : 6.7) *
+              (returning
+                ? f.big
+                  ? 8
+                  : 9
+                : f.hero === 3
+                  ? 7.4
+                  : f.hero === 2
+                    ? 5.7
+                    : f.big
+                      ? 4.6
+                      : 6.7) *
               (f.blocking || f.charge ? 0.23 : 1) -
               f.vx) *
             0.58;
@@ -432,7 +498,7 @@ export class Game {
           Math.min(
             f.big ? 7 : 4,
             f.action === "hit"
-              ? lightMoves(f.big)[f.lightIndex].wind
+              ? lightMoves(f.hero)[f.lightIndex].wind
               : f.big
                 ? 7
                 : 3,
@@ -449,7 +515,26 @@ export class Game {
           golf = m === "golf",
           heavy = m === "heavy",
           grab = m === "grab";
-        const light = m === "hit" ? lightMoves(f.big)[f.lightIndex] : undefined;
+        const light =
+          m === "hit" ? lightMoves(f.hero)[f.lightIndex] : undefined;
+        if (m === "special" && (f.hero === 2 || f.owl)) {
+          this.shots.push({
+            x: f.x,
+            y: f.y + 42,
+            d: f.dir,
+            f,
+            kind: f.owl ? "feather" : "bolt",
+          });
+          this.sound(f, "shift");
+          return;
+        }
+        if (m === "nova" || m === "eclipse") {
+          const nova = m === "nova";
+          this.sound(f, "slam");
+          if (Math.hypot(dist, o.y - f.y) < (nova ? 315 : 230))
+            this.hit(f, o, nova ? 32 : 40, nova ? 22 : 27);
+          return;
+        }
         let reach = light
           ? light.reach
           : beer
@@ -513,7 +598,10 @@ export class Game {
         if (f.stun) f.vx *= f.launch ? 0.976 : 0.73;
         if (f.launch) f.launch--;
         let old = f.y;
-        f.vy = Math.max(-17, f.vy - 0.55);
+        f.vy = Math.max(
+          f.owl && !f.stun && held("jump") ? -2.4 : -17,
+          f.vy - 0.55,
+        );
         f.y += f.vy;
         f.ground = -1;
         floors.forEach(([x, w, y], j) => {
@@ -590,17 +678,22 @@ export class Game {
         f.y > bounds.top
       ) {
         this.emit(f, "Utslagen!");
-        Object.assign(f, fighter(f.big, i ? 1 : -1, f.lives - 1), {
+        Object.assign(f, fighter(f.hero, i ? 1 : -1, f.lives - 1), {
           meter: f.meter,
           inv: 104,
         });
       }
     });
     this.shots = this.shots.filter((s) => {
-      s.x += s.d * 11;
+      s.x += s.d * (s.kind ? 15 : 11);
       let o = this.fighters.find((f) => f !== s.f)!;
       if (Math.hypot(o.x - s.x, o.y + 32 - s.y) < 55) {
-        this.hit(s.f, o, 22, 17);
+        this.hit(
+          s.f,
+          o,
+          s.kind === "bolt" ? 12 : s.kind ? 7 : 22,
+          s.kind === "bolt" ? 9 : s.kind ? 6 : 17,
+        );
         return false;
       }
       return Math.abs(s.x) < bounds.side;
