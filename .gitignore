@@ -6,3 +6,4 @@ dist/
 test-results/
 *.log
 private/
+__pycache__/
