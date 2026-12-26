@@ -1,3 +1,4 @@
+import { Bursts, spell } from "./effects";
 import "./style.css";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -58,9 +59,20 @@ function choose(v: boolean) {
 el("tank").onclick = () => choose(true);
 el("rogue").onclick = () => choose(false);
 choose(false);
-let jumpPresses=0
+let jumpPresses = 0;
+const bursts = new Bursts();
 function event(f: Fighter, t: string) {
-  if(t==="Dubbelhopp"){tone(330,910);return}
+  if (t === "Utslagen!" || t === "Dubbelhopp" || t.startsWith("+"))
+    bursts.add(f, t);
+  if (t === "Utslagen!") {
+    tone(170, 24, 0.55);
+    tone(81, 19, 0.65);
+    return;
+  }
+  if (t === "Dubbelhopp") {
+    tone(330, 910);
+    return;
+  }
   labels.push({ x: f.x, y: f.y + 124, t, ttl: 45 });
   tone(t.startsWith("+") ? 230 : 610, 52);
 }
@@ -74,7 +86,8 @@ function play() {
   menu.hidden = overlay.hidden = true;
   el("help").textContent = "Ⅱ  Paus";
   labels = [];
-  jumpPresses=0
+  bursts.list = [];
+  jumpPresses = 0;
   keys.clear();
   (document.activeElement as HTMLElement)?.blur();
 }
@@ -142,7 +155,8 @@ window.onkeydown = (e) => {
     if (e.code === "Enter" && e.target === document.body) play();
   }
   if (state === "play" && bindings[e.code]) {
-    if(e.code==="Space"&&!e.repeat)jumpPresses=Math.min(2,jumpPresses+1)
+    if (e.code === "Space" && !e.repeat)
+      jumpPresses = Math.min(2, jumpPresses + 1);
     keys.add(bindings[e.code]);
     e.preventDefault();
   }
@@ -205,7 +219,12 @@ async function model(name: string) {
     let walk = f && Math.abs(f.vx) > 1 ? Math.sin(clock * 15) * 0.64 : 0;
     let a = f?.action,
       charging = f?.charge || 0,
-      alt = charging || (f?.anim && (a === "beer" || a === "golf"));
+      alt =
+        charging ||
+        (f?.anim &&
+          (a === "beer" ||
+            a === "golf" ||
+            (name === "phille" && a === "down")));
     obj.position.set(x - 800, 450 - y, 0);
     obj.scale.set(
       dir * scale,
@@ -214,11 +233,11 @@ async function model(name: string) {
     );
     obj.rotation.y = dir * 0.25;
     obj.rotation.z = f?.roll ? dir * f.roll * 0.52 : f?.stun ? -0.3 * dir : 0;
-    if(f?.flip&&!f.stun){
-      const angle=dir*2*Math.PI*f.flip/22
-      obj.rotation.z=angle
-      obj.position.x+=scale*1.35*Math.sin(angle)
-      obj.position.y+=scale*1.35*(1-Math.cos(angle))
+    if (f?.flip && !f.stun) {
+      const angle = (dir * 2 * Math.PI * f.flip) / 22;
+      obj.rotation.z = angle;
+      obj.position.x += scale * 1.35 * Math.sin(angle);
+      obj.position.y += scale * 1.35 * (1 - Math.cos(angle));
     }
     get("Arm").rotation.z = f?.blocking
       ? 0.5
@@ -237,7 +256,29 @@ async function model(name: string) {
     get("L").rotation.x = walk;
     get("R").rotation.x = -walk;
     get("Head").rotation.y = 0.06 * Math.sin(clock * 3);
-    obj.visible = !(f?.ghost && Math.floor(clock * 10) % 6 !== 0);
+    if (f?.anim && !f.flip) {
+      const progress = f.wind ? 0 : 1 - f.anim / 10;
+      const drinking = f.big && (a === "down" || a === "beer");
+      if (a === "special" || a === "rise")
+        obj.rotation.y += dir * progress * 2 * Math.PI;
+      if (a === "dash") obj.rotation.z = -dir * (f.big ? 0.48 : 0.76);
+      if (a === "upper" || a === "rise")
+        get("Arm").rotation.z = 1.65 - progress * 0.54;
+      if (drinking && f.wind) {
+        get("Arm").rotation.z = 2.3;
+        get("Alt").rotation.z = -1.05;
+        get("Head").rotation.x = -0.4;
+      } else get("Head").rotation.x = 0;
+      if (a === "heavy" || a === "beer" || a === "golf")
+        obj.rotation.z =
+          dir * (f.wind ? 0.32 : -0.47 * Math.sin(progress * Math.PI));
+      if (a === "hit")
+        get("Arm").rotation.z = f.wind
+          ? 1.27
+          : 1.27 - 2.24 * Math.sin(progress * 3);
+    } else get("Head").rotation.x = 0;
+    obj.visible =
+      f?.lives !== 0 && !(f?.ghost && Math.floor(clock * 10) % 6 !== 0);
   };
 }
 let models = await Promise.all(["bobban", "phille"].map(model));
@@ -280,27 +321,14 @@ function draw() {
         size = f.giant ? 2 : 1,
         clr = i ? "#ff785f" : "#52e0ff";
       models[+f.big](x, y, zoom * 32 * size, f.dir, f);
+      if (!f.lives) return;
       if (f.blocking || f.inv) {
         oval(c, x, y - 46 * zoom, 55 * zoom, 56 * zoom, "#6adaff33");
         c.strokeStyle = clr;
         c.lineWidth = 3;
         c.stroke();
       }
-      if (f.anim && !f.wind) {
-        c.beginPath();
-        c.arc(
-          x,
-          y - 48 * zoom,
-          zoom * (f.big ? 81 : 63),
-          f.dir > 0 ? -1 : 2.55,
-          f.dir > 0 ? 0.6 : 4.15,
-        );
-        c.strokeStyle = "#ffec9bce";
-        c.lineWidth = 8;
-        c.stroke();
-        if (f.action === "beer")
-          rect(c, x - 385 * zoom, y - 15, 770 * zoom, 18, "#ffaf3eaf", 9);
-      }
+      spell(f, x, y, zoom * size, game.tick);
       text(
         c,
         f.charge
@@ -342,6 +370,7 @@ function draw() {
       );
       if (f.barrel) text(c, "I • Kasta tunna", h + 130, 155, 22);
     });
+    bursts.draw(X, Y, zoom);
     for (let l of labels)
       text(c, l.t, X(l.x), Y(l.y) - 45 + l.ttl, 30, "#ffdc62");
     text(c, "VS", 800, 88, 42, "#ffdc62");
@@ -380,14 +409,22 @@ function loop(ms: number) {
   while (acc >= 1 / 60) {
     acc -= 1 / 60;
     if (state === "play") {
-      if(jumpPresses){keys.add("jumpPress");jumpPresses--}
+      if (jumpPresses) {
+        keys.add("jumpPress");
+        jumpPresses--;
+      }
       game.step(
         mode.selectedIndex === 4 ? keys : new Set([...keys, ...p]),
         mode.selectedIndex === 4 ? p : undefined,
       );
-      keys.delete("jumpPress")
+      keys.delete("jumpPress");
       labels = labels.filter((l) => --l.ttl > 0);
-      if (game.fighters.some((f) => !f.lives)) pause(true);
+      bursts.tick();
+      if (
+        game.fighters.some((f) => !f.lives) &&
+        !bursts.list.some((b) => b.kind === "Utslagen!" && b.age < 44)
+      )
+        pause(true);
     }
   }
   draw();
