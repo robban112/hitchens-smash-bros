@@ -337,7 +337,7 @@ export function lobby(
     };
     const size = host ? +field("format").value : 1;
     seats = Array.from({ length: size * 2 }, (_, i) => ({
-      hero: i ? i % 4 : pick.selectedIndex,
+      hero: i ? i % names.length : pick.selectedIndex,
       cpu: i > 0 && i !== (size === 1 ? 1 : 2),
       level: 1,
       ready: false,

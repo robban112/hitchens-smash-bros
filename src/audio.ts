@@ -125,6 +125,31 @@ export function cue(f: Fighter, kind: string) {
     weapon = big ? "axe" : "sword",
     v = 0.97 + Math.random() * 0.06;
   switch (kind) {
+    case "AH": {
+      // A descending voiced cry through the three formants of an open vowel.
+      const now = context.currentTime,
+        g = context.createGain();
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(0.48, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+      g.connect(effects);
+      for (const hz of [188, 193]) {
+        const voice = context.createOscillator();
+        voice.type = "sawtooth";
+        voice.frequency.setValueAtTime(hz, now);
+        voice.frequency.exponentialRampToValueAtTime(92, now + 0.6);
+        for (const freq of [760, 1140, 2450]) {
+          const band = context.createBiquadFilter();
+          band.type = "bandpass";
+          band.frequency.value = freq;
+          band.Q.value = 5;
+          voice.connect(band).connect(g);
+        }
+        voice.start();
+        voice.stop(now + 0.7);
+      }
+      break;
+    }
     case "shift":
       sample("magic", 0.52, f.hero === 2 ? 0.76 : 1.55, p);
       break;

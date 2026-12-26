@@ -45,7 +45,7 @@ try {
   await a.waitForSelector("#ready:enabled");
   assert.equal(await b.inputValue("#count"), "1");
   assert.match(await a.innerText("#peer"), /Phille/);
-  assert.equal(await b.locator("#roster button:disabled").count(), 4);
+  assert.equal(await b.locator("#roster button:disabled").count(), 7);
   await a.screenshot({ path: "test-results/lobby.png" });
   await a.click("#ready");
   await b.waitForSelector("#lobby:not([open])", { state: "attached" });

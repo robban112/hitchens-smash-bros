@@ -62,7 +62,10 @@ function choose(v: number) {
   chosen = (v + heroes.length) % heroes.length;
   heroes.forEach((button, i) => button.classList.toggle("on", i === chosen));
 }
-heroes.forEach((b, i) => (b.onclick = () => choose(i)));
+heroes.forEach((b, i) => {
+  b.style.left = ((i + 0.5) * 100) / heroes.length + "%";
+  b.onclick = () => choose(i);
+});
 choose(0);
 
 const edges = new Set<string>();
@@ -262,7 +265,7 @@ function model(name: string, original: T.Object3D, alternate: number) {
     obj.traverse((node) => {
       if (
         node instanceof T.Mesh &&
-        /^(1564db|30edff|df342c|ff7729|6631bc|dc67ff|202042|27e7ab)$/i.test(
+        /^(1564db|30edff|df342c|ff7729|6631bc|dc67ff|202042|27e7ab|2653ac|087066|555077|ffd344|f34978|8eeaff)$/i.test(
           node.material.name,
         )
       ) {
@@ -347,11 +350,24 @@ function model(name: string, original: T.Object3D, alternate: number) {
       get("Back").rotation.z = -get("Arm").rotation.z;
     }
     rig.pose(f, clock, walk);
+    if (f?.shiftFx)
+      obj.scale.multiplyScalar(1 - 0.38 * Math.sin((f.shiftFx * Math.PI) / 12));
     obj.visible =
-      f?.lives !== 0 && !(f?.ghost && Math.floor(clock * 10) % 6 !== 0);
+      !(f?.action === "car" && f.anim) &&
+      f?.lives !== 0 &&
+      !(f?.ghost && Math.floor(clock * 10) % 6 !== 0);
   };
 }
-const rigs = ["bobban", "phille", "bobbo", "thiccel", "owl"];
+const rigs = [
+  "bobban",
+  "phille",
+  "bobbo",
+  "thiccel",
+  "hitchen",
+  "ralle",
+  "erik",
+  "owl",
+];
 const originals = await Promise.all(
   rigs.map((n) => loader.loadAsync("/" + n + ".glb")),
 );
@@ -377,10 +393,10 @@ function draw() {
   for (const root of roots) root.visible = false;
   c.clearRect(0, 0, 1600, 900);
   if (state === "menu") {
-    for (let i = 0; i < 4; i++) {
-      let x = 230 + i * 380 + (i === 1 ? 36 : 0);
-      oval(c, x, 574, 125, 10, "#130d27aa");
-      models[0][i](x, 562, i === chosen ? 104 : 96, i % 2 ? -1 : 1);
+    for (let i = 0; i < heroes.length; i++) {
+      let x = ((i + 0.5) * 1600) / heroes.length + (i === 1 ? 22 : 0);
+      oval(c, x, 551, 87, 8, "#130d27aa");
+      models[0][i](x, 540, i === chosen ? 61 : 55, i % 2 ? -1 : 1);
     }
   } else {
     const live = game.fighters.filter((f) => f.lives),
@@ -414,6 +430,29 @@ function draw() {
     c.restore();
     const [dx, dy, item] = game.drop;
     if (game.drop.length) drawDrop(c, item, X(dx), Y(dy), zoom, game.tick);
+    for (const f of game.fighters)
+      if (f.hasRune || f.gravity) {
+        c.save();
+        c.translate(X(f.runeX), Y(f.runeY));
+        c.scale(zoom, zoom * 0.38);
+        c.rotate(clock * 3);
+        if (f.gravity) {
+          c.strokeStyle = "#c681ff";
+          c.lineWidth = 7;
+          for (let j = 0; j < 4; j++) {
+            c.beginPath();
+            c.arc(0, 0, (j * 45 + game.tick * 4) % 180, 0, Math.PI * 1.7);
+            c.stroke();
+          }
+        }
+        c.strokeStyle = "#ed91ff";
+        c.lineWidth = 6;
+        c.beginPath();
+        c.arc(0, 0, 60, 0, Math.PI * 2);
+        c.stroke();
+        c.strokeRect(-42, -42, 84, 84);
+        c.restore();
+      }
     for (const s of game.shots)
       if (s.kind) {
         const px = X(s.x),
@@ -422,6 +461,28 @@ function draw() {
         c.save();
         c.translate(px, py);
         c.scale(zoom * s.d, zoom);
+        if (s.kind === "knife") {
+          c.fillStyle = "#aaeeff";
+          c.beginPath();
+          c.moveTo(22, 0);
+          c.lineTo(-10, -5);
+          c.lineTo(-10, 5);
+          c.fill();
+          c.fillStyle = "#ffd438";
+          c.fillRect(-14, -7, 4, 14);
+          c.restore();
+          continue;
+        }
+        if (s.kind === "bottle") {
+          c.rotate(game.tick * 0.24);
+          c.fillStyle = "#38ffac";
+          c.fillRect(-9, -16, 18, 30);
+          c.fillRect(-4, -26, 8, 12);
+          c.fillStyle = "#ff6281";
+          c.fillRect(-9, -7, 18, 11);
+          c.restore();
+          continue;
+        }
         c.shadowColor = bolt ? "#c451ff" : "#26ffb3";
         c.shadowBlur = 15;
         for (let j = 5; j >= 0; j--)
@@ -491,7 +552,7 @@ function draw() {
       const variant = game.fighters
         .slice(0, i)
         .filter((o) => o.hero === f.hero).length;
-      models[variant][f.owl ? 4 : f.hero](x, y, zoom * 32 * size, f.dir, f);
+      models[variant][f.owl ? 7 : f.hero](x, y, zoom * 32 * size, f.dir, f);
       if (f.impact && f.stun) {
         oval(c, x, y - 46 * zoom, 54 * zoom, 54 * zoom, "#fffbb0aa");
       }

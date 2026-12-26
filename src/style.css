@@ -590,3 +590,47 @@ dialog h2 {
 #controls p {
   margin: 0.72cqw 0;
 }
+
+.gold {
+  --t: #ffdc68;
+  --fill: #986319;
+}
+.rose {
+  --t: #ff93b9;
+  --fill: #a42260;
+}
+.ice {
+  --t: #94deff;
+  --fill: #414784;
+}
+#menu .hero {
+  width: 13%;
+  bottom: 23%;
+}
+#menu .hero span {
+  font-size: 2.05cqw;
+}
+#menu .hero i {
+  font-size: 0.92cqw;
+}
+#menu .hero.on:before {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+#roster {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45cqw;
+}
+#roster canvas {
+  width: 6.25cqw;
+}
+#roster .champion span {
+  font-size: 1.32cqw;
+}
+#roster .champion small {
+  display: none;
+}
+#roster .champion:last-child {
+  grid-column: 2;
+}

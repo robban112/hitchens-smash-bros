@@ -156,6 +156,38 @@ export function spell(
         );
     c.restore();
   }
+  if (f.reflect || f.armor || f.shiftFx || f.rage || f.marks) {
+    c.save();
+    c.translate(x, y);
+    c.scale(z, z);
+    if (f.reflect || f.armor)
+      for (let i = 0; i < 3; i++)
+        ring(
+          0,
+          -45,
+          60,
+          f.reflect ? "#ffed91" : "#99eaff",
+          5,
+          tick * 0.09 + i * 2,
+          tick * 0.09 + i * 2 + 1.6,
+        );
+    if (f.shiftFx)
+      for (let j = 0; j < 20; j++) {
+        const a = j * 2.4 + tick * 0.13,
+          r = 16 + (12 - f.shiftFx) * 6;
+        shard(
+          Math.cos(a) * r,
+          -47 + Math.sin(a) * r,
+          a,
+          21,
+          6,
+          j % 2 ? "#63ffc7" : "#34277a",
+        );
+      }
+    for (let i = 0; i < f.rage + f.marks; i++)
+      oval(c, -14 + i * 14, -108, 5, 5, f.rage ? "#ffbc26" : "#6fffff");
+    c.restore();
+  }
   if (!f.anim && !f.charge) return;
   c.save();
   c.translate(x, y);
@@ -164,13 +196,15 @@ export function spell(
     m = f.charge ? "golf" : f.action,
     bright = big ? "#ffdc62" : "#bcffff",
     color =
-      f.hero === 2
-        ? "#cd5cff"
-        : f.hero === 3
-          ? "#35ffc0"
-          : big
-            ? "#ff5417"
-            : "#0feaff",
+      f.hero >= 4
+        ? ["#ffce42", "#ff659f", "#6ddfff"][f.hero - 4]
+        : f.hero === 2
+          ? "#cd5cff"
+          : f.hero === 3
+            ? "#35ffc0"
+            : big
+              ? "#ff5417"
+              : "#0feaff",
     edge = big ? "#ff2361" : "#6d38ff";
   const t = f.wind || f.charge ? 0 : 1 - f.anim / 10;
   c.lineCap = "round";
@@ -231,6 +265,131 @@ export function spell(
         for (let i = 0; i < 5; i++)
           shard(tipX, tipY, i * 1.26 + tick * 0.1, 18, 4, color);
     }
+    c.restore();
+    return;
+  }
+  if (m === "car") {
+    c.scale(Math.min(1, (43 - f.anim) / 7), 1);
+    c.fillStyle = "#10111e";
+    c.strokeStyle = "#818da1";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.roundRect(-115, -63, 238, 47, 10);
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-91, -62);
+    c.lineTo(-53, -104);
+    c.lineTo(42, -104);
+    c.lineTo(83, -62);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#4a6582";
+    c.fillRect(-48, -98, 82, 32);
+    for (const j of [-71, 76]) {
+      oval(c, j, -21, 23, 23, "#050719");
+      ring(j, -21, 13, "#afbbc8", 6);
+      shard(j, -21, tick * 0.55, 13, 4, "#fff");
+    }
+    c.fillStyle = "#fff6a2";
+    c.fillRect(102, -55, 19, 10);
+    c.fillStyle = "#ff3439";
+    c.fillRect(-112, -52, 14, 12);
+    for (let j = 0; j < 5; j++)
+      oval(c, -119 - j * 14, -26 - j * 6, 7 + j * 3, 7 + j * 3, "#a3afbf88");
+    c.restore();
+    return;
+  }
+  if (m === "festival" || m === "grave") {
+    const ice = m === "grave",
+      t = f.wind ? 0 : 1 - f.anim / 20;
+    for (let i = -6; i <= 6; i++) {
+      const x = i * (ice ? 45 : 55),
+        h = 90 + 70 * Math.cos(i * 2);
+      if (ice) {
+        shard(
+          x,
+          0,
+          Math.PI / 2,
+          f.wind ? 15 : 80 + h * Math.sin(t * Math.PI),
+          20,
+          color,
+        );
+        shard(
+          x + 4,
+          0,
+          Math.PI / 2,
+          f.wind ? 10 : 55 + h * Math.sin(t * Math.PI),
+          6,
+          "#efffff",
+        );
+      } else {
+        const y = f.wind ? -190 - h : -Math.max(0, 190 + h - 490 * t);
+        c.save();
+        c.translate(x, y);
+        c.rotate(i + t * 6);
+        c.fillStyle = i % 2 ? "#45f9ce" : "#fd5084";
+        c.fillRect(-9, -16, 18, 35);
+        c.fillRect(-4, -30, 8, 14);
+        c.fillStyle = "white";
+        c.fillRect(-9, -8, 18, 11);
+        c.restore();
+        if (!y) ring(x, -8, t * 38, color, 4);
+      }
+    }
+    c.restore();
+    return;
+  }
+  if (m === "special" && f.hero === 0) {
+    shard(44, -50, 0, 45, 5, color);
+    c.restore();
+    return;
+  }
+  if (m === "special" && f.hero === 6) {
+    for (let i = 0; i < 19; i++) {
+      ring(
+        10 + i * 16,
+        -48 + Math.sin(tick * 0.2 + i) * 6,
+        9,
+        i % 2 ? color : bright,
+        4,
+      );
+    }
+    c.restore();
+    return;
+  }
+  if ((m === "heavy" || m === "hit") && f.hero >= 4) {
+    const r =
+      m === "heavy"
+        ? heavyMove(f).reach
+        : lightMoves(f.hero)[f.lightIndex].reach;
+    const progress = f.wind
+      ? 0
+      : 1 -
+        f.anim /
+          (m === "heavy"
+            ? heavyMove(f).recovery
+            : lightMoves(f.hero)[f.lightIndex].duration);
+    c.globalAlpha = Math.min(1, f.anim / 9);
+    if (f.wind) ring(40, -50, 21, color, 4, tick * 0.25, tick * 0.25 + 4);
+    else
+      for (let j = 0; j < 3; j++)
+        ring(
+          0,
+          -47,
+          r - 14 * j,
+          j === 1 ? bright : color,
+          j === 1 ? 4 : 9,
+          -1.1 + progress,
+          0.58 + progress,
+        );
+    c.restore();
+    return;
+  }
+  if (m === "special" && f.hero === 3 && !f.owl) {
+    for (let j = 0; j < 4; j++)
+      ring(0, -48, 32 + j * 36 + (tick % 14), color, 4);
     c.restore();
     return;
   }

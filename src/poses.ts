@@ -64,6 +64,16 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
       knees.forEach(
         (n, i) => (n.rotation.z = (i ? 1 : -1) * (0.5 * bend + walk * 0.45)),
       );
+      if (f.reflect && name === "hitchen") {
+        back.position.x += 1.13;
+        back.position.z += 0.58;
+        back.rotation.z = 0.05;
+        spine.rotation.z = 0.11;
+        return;
+      }
+      if (f.shiftFx) {
+        spine.rotation.y = (Math.PI * 2 * f.shiftFx) / 12;
+      }
       if (f.stun) {
         spine.rotation.z =
           Math.sign(f.vx) * f.dir * Math.min(0.65, f.stun * 0.035);
@@ -158,6 +168,24 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
         knees[1].rotation.z = -0.41 * extend;
         return;
       }
+      if (m === "special" && rogue) {
+        arm.rotation.z = 1.2;
+        back.rotation.z = -1.42;
+        spine.rotation.z = -0.29;
+        return;
+      }
+      if (m === "down" && name === "ralle") {
+        arm.rotation.z = 2.2;
+        blade.rotation.z = -0.45;
+        head.rotation.x = -0.3;
+        return;
+      }
+      if (m === "special" && name === "erik") {
+        back.position.x += 1.2;
+        back.rotation.z = -1.1;
+        blade.rotation.z = -0.55;
+        return;
+      }
       if (m === "pounce" || m === "dive") {
         const air = f.wind ? 1 : smooth(f.anim / 10);
         spine.rotation.z = -(f.owl ? (f.wind > 10 ? 0.35 : 1.12) : 0.9) * air;
@@ -233,6 +261,25 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
           back.position.x += 1.6 * swing;
           arm.rotation.z = -0.2;
           blade.rotation.z = -0.23;
+        }
+      } else if (f.hero >= 4) {
+        const long = f.hero === 6;
+        spine.rotation.z = 0.35 * pull - 0.52 * swing;
+        arm.rotation.z = (heavy ? 2.36 : 1.55) * pull + 0.96 * swing;
+        blade.rotation.z =
+          -arm.rotation.z + 0.4 * pull - (long ? 1.8 : 1.35) * swing;
+        if (f.hero === 4) {
+          back.position.x += 0.6 * draw;
+          back.position.z += 0.36 * draw;
+        }
+        if (f.hero === 5) {
+          arm.position.x += 0.45 * swing;
+          spine.rotation.y = 0.72 * draw;
+          head.rotation.z = -spine.rotation.z;
+        }
+        if (long) {
+          left.rotation.z = -1.24 * draw;
+          head.rotation.x = 0.22 * pull;
         }
       } else if (f.owl) {
         arm.rotation.z = 1.16 * pull - 0.47 * swing;

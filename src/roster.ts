@@ -10,8 +10,12 @@ const champions = [
         "Hugg, omvänt hugg, stöt och en snurr som slungar iväg fienden.",
       ],
       ["L", "Krysshugg", "Dra bak båda dolkarna och skär ett kryss."],
-      ["K", "Virveldans", "Snurra med dolkarna och träffa på båda sidor."],
-      ["A/D + K", "Skuggrusning", "Kasta dig framåt och hugg i farten."],
+      ["K", "Kastknivar", "Kasta tre knivar i en solfjäder."],
+      [
+        "A/D + K",
+        "Skuggrusning",
+        "Efter tre dolkträffar kan du hamna bakom fienden.",
+      ],
       [
         "W + K",
         "Stigande klinga",
@@ -42,7 +46,7 @@ const champions = [
       [
         "S + K",
         "Ölpaus",
-        "Ta en klunk och minska skadan med 9 procentenheter.",
+        "Läk 9 % och få pansar. Tre öl förstärker nästa tunga slag.",
       ],
       ["Q", "100%!!", "Drick ur stopet och slå fram en skumvåg längs marken."],
     ],
@@ -53,11 +57,23 @@ const champions = [
     style: "Arkan resonans · Var tredje magiska träff gör 50 % mer skada.",
     moves: [
       ["J × 3", "Pulser", "En handpuls, en stavblixt och en växande våg."],
-      ["L", "Stjärnhammare", "Kalla ner en hammare av magi framför dig."],
-      ["K", "Arkan blixt", "Skjut ett klot av arkan energi rakt fram."],
-      ["A/D + K", "Blinkning", "Teleportera dig ett kort steg och slå till."],
+      ["L", "Stjärnhammare", "Krossa marken och splittra ditt klot."],
+      [
+        "K",
+        "Arkan blixt",
+        "Håll K för ett långsamt klot. S + J lägger en explosiv runa.",
+      ],
+      [
+        "A/D + K",
+        "Blinkning",
+        "Blinka till ditt klot eller en kort sträcka framåt.",
+      ],
       ["W + K", "Stjärnsprång", "Stig uppåt med en virvel av magi."],
-      ["S + K", "Arkan barriär", "Bli osårbar i en halv sekund."],
+      [
+        "S + K",
+        "Arkan barriär",
+        "Spegla projektiler och bli osårbar en kort stund.",
+      ],
       [
         "Q",
         "Brb vänta",
@@ -82,8 +98,8 @@ const champions = [
       ],
       [
         "K",
-        "Rivstorm / Fjäder",
-        "Riv runt dig som panter eller skjut en fjäder som uggla.",
+        "Vrål / Fjäder",
+        "Vråla bort fiender som panter eller skjut en fjäder som uggla.",
       ],
       [
         "A/D + K",
@@ -99,6 +115,56 @@ const champions = [
       ["Q", "Månförmörkelse", "Utlös en kraftig stötvåg runt dig."],
     ],
   },
+  {
+    name: "Hitchen",
+    role: "Paladin",
+    style: "Skydda laget med skölden och bestraffa tunga angrepp.",
+    moves: [
+      ["J × 3", "Hammarserie", "Svep, stöt och slå ned med hammaren."],
+      ["L", "Domslut", "Slå upp fienden med ett tungt hammarslag."],
+      ["K", "Helig puls", "Träffa fiender runt dig med en ljusring."],
+      ["A/D + K", "Sköldrusning", "Rusa fram med skölden först."],
+      ["W + K", "Himmelsfärd", "Stig med hammaren höjd."],
+      [
+        "S + K",
+        "Reflective damage",
+        "Höj skölden och vänd en attack mot fienden.",
+      ],
+      ["Q", "Full gas", "Kör genom arenan i en stor svart bil."],
+    ],
+  },
+  {
+    name: "Ralle",
+    role: "Bartender",
+    style: "Håll avstånd med flaskor och byt snabbt position.",
+    moves: [
+      ["J × 3", "Barslagsmål", "Två snabba slag och ett långt flaskhugg."],
+      ["L", "Sista beställningen", "Svep med flaskan över en lång sträcka."],
+      ["K", "Flaskpost", "Kasta en flaska som spricker vid träff."],
+      ["A/D + K", "Bardisk", "Glid snabbt framåt och tackla."],
+      ["W + K", "Korkskruv", "Hoppa uppåt med en kaskad av bubblor."],
+      [
+        "S + K",
+        "Husets special",
+        "Drick och minska skadan med 12 procentenheter.",
+      ],
+      ["Q", "Sista rundan", "Låt flaskor regna över ett brett område."],
+    ],
+  },
+  {
+    name: "Erik",
+    role: "Dödsriddare",
+    style: "Dra in fiender och stjäl hälsa med runsvärdet.",
+    moves: [
+      ["J × 3", "Runserie", "Två svep och ett tungt avslut."],
+      ["L", "Livstjuv", "Ett svärdshugg som läker 6 % vid träff."],
+      ["K", "Dödsgrepp", "Dra en fiende framför dig närmare."],
+      ["A/D + K", "Skuggskär", "Skär framåt med runsvärdet."],
+      ["W + K", "Gravsprång", "Skjut dig uppåt ur en grav av is."],
+      ["S + K", "Benpansar", "Stå emot lättare träffar en kort stund."],
+      ["Q", "AH", "Res isspikar runt dig och stjäl liv."],
+    ],
+  },
 ];
 export const names = champions.map((h) => h.name);
 const portraits: HTMLCanvasElement[] = [];
@@ -108,7 +174,9 @@ export function roster(onSelect: () => void) {
   let selected = 0;
   const cards = champions.map((h, i) => {
     const btn = document.createElement("button");
-    btn.className = "champion " + ["blue", "red", "violet", "green"][i];
+    btn.className =
+      "champion " +
+      ["blue", "red", "violet", "green", "gold", "rose", "ice"][i];
     btn.innerHTML =
       '<canvas width="440" height="440" aria-hidden="true"></canvas><span>' +
       h.name +
@@ -181,10 +249,10 @@ export function capturePortraits(source: HTMLCanvasElement) {
     c.clearRect(0, 0, 440, 440);
     c.drawImage(
       source,
-      230 + i * 380 - 190 + (i === 1 ? 12 : 0),
-      188,
-      380,
-      380,
+      ((i + 0.5) * 1600) / 7 - 113,
+      328,
+      226,
+      226,
       0,
       0,
       440,
