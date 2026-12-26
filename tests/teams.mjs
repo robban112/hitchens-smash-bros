@@ -22,7 +22,52 @@ async function open(hash = "") {
 }
 const full = process.argv.includes("--full");
 try {
-  for (const size of full ? [3] : [2, 3]) {
+  const ffa = process.argv.includes("--ffa");
+  if (ffa) {
+    const host = await open();
+    await host.click("#online");
+    await host.selectOption("#format", "ffa");
+    await host.click("#create");
+    await host.selectOption("#count", "1");
+    assert.equal(await host.locator(".seat").count(), 3);
+    await host.getByLabel("P3 spelartyp").selectOption({ index: 1 });
+    await host.getByLabel("P3 nivå").selectOption({ index: 3 });
+    await host.getByLabel("P3 spelartyp").selectOption({ index: 0 });
+    const players = [host];
+    for (const i of [1, 2]) {
+      const seat = host.locator('[data-seat="' + i + '"]');
+      await seat.locator("button:enabled").waitFor();
+      const p = await open(
+        "#rum=" + (await seat.locator("span").last().innerText()),
+      );
+      players.push(p);
+      await p.click("#join");
+      await p.waitForSelector("#ready:enabled");
+      assert.match(await p.innerText("#teams"), /Alla mot alla/i);
+      await p.click("#ready");
+    }
+    await host.click("#ready");
+    for (const p of players)
+      await p.waitForSelector("#lobby", { state: "hidden" });
+    await host.waitForTimeout(800);
+    await host.keyboard.down("a");
+    await host.waitForTimeout(2700);
+    assert.equal(await host.isVisible("#overlay"), false);
+    await players[1].keyboard.down("d");
+    for (const p of players) {
+      await p.waitForSelector("#overlay:not([hidden])");
+      assert.match(await p.textContent("#message"), /^P3 .* vinner!/);
+    }
+    await host.keyboard.up("a");
+    await players[1].keyboard.up("d");
+    await host.click("#back");
+    for (const p of players.slice(1)) await p.click("#ready");
+    await host.click("#ready");
+    for (const p of players)
+      await p.waitForSelector("#lobby", { state: "hidden" });
+    console.log("1v1v1 human slots, P3 victory and rematch passed");
+  }
+  for (const size of ffa ? [] : full ? [3] : [2, 3]) {
     const host = await open();
     await host.click("#online");
     await host.selectOption("#format", String(size));
@@ -109,7 +154,7 @@ try {
     );
     await Promise.all(players.map((p) => p.close()));
   }
-  if (!full) {
+  if (!full && !ffa) {
     const solo = await open();
     await solo.click("#online");
     await solo.selectOption("#format", "3");

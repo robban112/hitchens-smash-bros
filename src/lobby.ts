@@ -10,7 +10,6 @@ const code = document.getElementById("code") as HTMLInputElement;
 const count = field("count"),
   ready = btn("ready"),
   status = btn("status");
-const seatName = (i: number) => (i % 2 ? "R" : "B") + (Math.floor(i / 2) + 1);
 export function lobby(
   start: (seats: Seat[], lives: number) => void,
   home: () => void,
@@ -56,17 +55,27 @@ export function lobby(
       })
       .catch(() => (status.textContent = url));
   }
+  const seatName = (i: number) =>
+    seats.length === 3
+      ? "P" + (i + 1)
+      : (i % 2 ? "R" : "B") + (Math.floor(i / 2) + 1);
   function teamRows() {
     const list = btn("teams");
     list.replaceChildren();
-    for (const team of [0, 1]) {
+    const free = seats.length === 3;
+    for (const team of free ? [0] : [0, 1]) {
       const heading = document.createElement("h3");
-      heading.textContent = team ? "Rött lag" : "Blått lag";
+      heading.textContent = free
+        ? "Alla mot alla"
+        : team
+          ? "Rött lag"
+          : "Blått lag";
       list.append(heading);
       seats.forEach((s, i) => {
-        if (i % 2 !== team) return;
+        if (!free && i % 2 !== team) return;
         const row = document.createElement("div");
-        row.className = "seat " + (team ? "red" : "blue");
+        row.className =
+          "seat " + (free ? ["blue", "red", "gold"][i] : team ? "red" : "blue");
         row.dataset.seat = String(i);
         const mine = i === room!.local;
         function label(value: string) {
@@ -153,16 +162,20 @@ export function lobby(
     btn("teamPanel").hidden = !team || abilities;
     btn("details").hidden = team && !abilities;
     btn("toggleTeams").hidden = !team;
-    btn("toggleTeams").textContent = abilities ? "Visa lag" : "Förmågor";
+    btn("toggleTeams").textContent = abilities
+      ? seats.length === 3
+        ? "Visa spelare"
+        : "Visa lag"
+      : "Förmågor";
     const invite = room.links.get(host ? 1 : 0)?.code;
     btn("invite").hidden = team || !invite;
     btn("roomCode").textContent = invite || "";
     btn("retry").hidden = (team && host) || !errors.size;
     const peer = seats[host ? 1 : 0];
     btn("peer").textContent = team
-      ? seats.length / 2 +
-        " mot " +
-        seats.length / 2 +
+      ? (seats.length === 3
+          ? "1 mot 1 mot 1"
+          : seats.length / 2 + " mot " + seats.length / 2) +
         " · Du är " +
         seatName(room.local)
       : peer?.connected
@@ -226,7 +239,7 @@ export function lobby(
     } else if (m.type === "state" || m.type === "start") {
       if (
         !Array.isArray(m.seats) ||
-        ![2, 4, 6].includes(m.seats.length) ||
+        ![2, 3, 4, 6].includes(m.seats.length) ||
         !Number.isInteger(m.index) ||
         m.index < 1 ||
         m.index >= m.seats.length ||
@@ -335,15 +348,20 @@ export function lobby(
       local: host ? 0 : -1,
       send: (m, optional) => links.forEach((l) => l.send(m, optional)),
     };
-    const size = host ? +field("format").value : 1;
-    seats = Array.from({ length: size * 2 }, (_, i) => ({
+    const format = host ? field("format").value : "1";
+    const free = format === "ffa";
+    const size = free ? 1 : Number(format);
+    seats = Array.from({ length: free ? 3 : size * 2 }, (_, i) => ({
       hero: i ? i % names.length : pick.selectedIndex,
-      cpu: i > 0 && i !== (size === 1 ? 1 : 2),
+      cpu: !free && i > 0 && i !== (size === 1 ? 1 : 2),
       level: 1,
       ready: false,
       connected: host && i === 0,
     }));
-    if (host) link(size === 1 ? 1 : 2);
+    if (free) {
+      link(1);
+      link(2);
+    } else if (host) link(size === 1 ? 1 : 2);
     else link(0, id);
     show();
   }

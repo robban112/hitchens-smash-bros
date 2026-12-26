@@ -136,10 +136,16 @@ function pause(over = false) {
   el("message").textContent = over
     ? game.fighters.every((f) => !f.lives)
       ? "Oavgjort!"
-      : game.fighters.length > 2
-        ? (game.fighters.find((f) => f.lives)!.team ? "Rött" : "Blått") +
-          " lag vinner!"
-        : names[game.fighters.find((f) => f.lives)!.hero] + " vinner!"
+      : game.fighters.length === 3
+        ? "P" +
+          (game.fighters.findIndex((f) => f.lives) + 1) +
+          " · " +
+          names[game.fighters.find((f) => f.lives)!.hero] +
+          " vinner!"
+        : game.fighters.length > 2
+          ? (game.fighters.find((f) => f.lives)!.team ? "Rött" : "Blått") +
+            " lag vinner!"
+          : names[game.fighters.find((f) => f.lives)!.hero] + " vinner!"
     : "Paus";
   pauseSound(over);
 }
@@ -417,6 +423,7 @@ function draw() {
   } else {
     const live = game.fighters.filter((f) => f.lives),
       a = live[0] ?? game.fighters[0],
+      free = game.fighters.length === 3,
       team = game.fighters.length > 2;
     const xs = live.map((f) => f.x),
       ys = live.map((f) => f.y);
@@ -517,15 +524,18 @@ function draw() {
       let x = X(f.x),
         y = Y(f.y),
         size = f.giant ? 2 : 1,
-        clr = f.team ? "#ff785f" : "#52e0ff";
+        clr = free && i === 2 ? "#ffda59" : f.team ? "#ff785f" : "#52e0ff";
       const mine = online.room?.local === i,
-        tag = (f.team ? "R" : "B") + (Math.floor(i / 2) + 1);
+        tag = free
+          ? "P" + (i + 1)
+          : (f.team ? "R" : "B") + (Math.floor(i / 2) + 1);
       if (team) {
         const width = game.fighters.length === 6 ? 212 : 302,
-          h =
-            800 +
-            (f.team ? 1 : -1) * (30 + (Math.floor(i / 2) + 0.5) * width) -
-            width / 2;
+          h = free
+            ? 800 + (i - 1) * (width + 12) - width / 2
+            : 800 +
+              (f.team ? 1 : -1) * (30 + (Math.floor(i / 2) + 0.5) * width) -
+              width / 2;
         rect(c, h + 3, 16, width - 6, 99, "#18142df5", 10);
         rect(c, h + 3, 16, width - 6, 5, clr, 2);
         text(
@@ -672,20 +682,22 @@ function draw() {
     bursts.draw(X, Y, zoom);
     for (let l of labels)
       text(c, l.t, X(l.x), Y(l.y) - 45 + l.ttl, 30, "#ffdc62");
-    text(c, "VS", 800, 88, team ? 27 : 42, "#ffdc62");
+    if (!free) text(c, "VS", 800, 88, team ? 27 : 42, "#ffdc62");
     text(
       c,
       duel
         ? online.seconds
           ? "Datorn tar över • " + online.seconds + " s kvar"
           : "ONLINE   •   " +
-            (team
-              ? online.room!.local % 2
-                ? "Rött lag"
-                : "Blått lag"
-              : online.room?.host
-                ? "Du är P1"
-                : "Du är P2") +
+            (free
+              ? "Alla mot alla • Du är P" + (online.room!.local + 1)
+              : team
+                ? online.room!.local % 2
+                  ? "Rött lag"
+                  : "Blått lag"
+                : online.room?.host
+                  ? "Du är P1"
+                  : "Du är P2") +
             (duel.ping ? "   •   " + duel.ping + " ms" : "") +
             "   •   Esc Meny"
         : game.practice
