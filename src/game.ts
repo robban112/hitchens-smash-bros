@@ -57,7 +57,23 @@ const claws = [
   { ...dagger[1], duration: 12 },
   { ...dagger[3], motion: "lift", wind: 5 },
 ];
-export function lightMoves(hero: boolean | number) {
+const wings = [
+  { ...claws[0], reach: 104 },
+  { ...claws[1], reach: 108 },
+  { ...claws[2], motion: "stab", power: 10, reach: 127 },
+];
+const heavies = [
+  { wind: 16, recovery: 19, reach: 132, height: 88, damage: 20, power: 15 },
+  { wind: 29, recovery: 33, reach: 173, height: 75, damage: 31, power: 22 },
+  { wind: 24, recovery: 27, reach: 220, height: 158, damage: 25, power: 17 },
+  { wind: 19, recovery: 23, reach: 105, height: 84, damage: 26, power: 17 },
+  { wind: 18, recovery: 21, reach: 250, height: 94, damage: 11, power: 19 },
+];
+export function heavyMove(f: Fighter) {
+  return heavies[f.owl ? 4 : f.hero];
+}
+export function lightMoves(hero: boolean | number, owl = false) {
+  if (owl) return wings;
   return [dagger, axe, staff, claws][+hero];
 }
 type Strike = (typeof dagger)[number];
@@ -67,6 +83,10 @@ export function fighter(hero: number | boolean, side: number, lives: number) {
     big: +hero === 1,
     owl: false,
     morph: 0,
+    leapt: false,
+    spells: 0,
+    impact: 0,
+    landing: 0,
     x: side * 195,
     y: 0,
     dir: -side,
@@ -206,6 +226,7 @@ export class Game {
     power: number,
     grab = false,
     light?: Strike,
+    source: "strike" | "spell" | "barrel" = "strike",
   ) {
     if (o.inv) return;
     if (o.blocking && !grab && o.guard > 0) {
@@ -222,12 +243,21 @@ export class Game {
       }
       return;
     }
+    if (f.hero === 0 && (f.x - o.x) * o.dir < 0) dmg *= 1.2;
+    if (f.hero === 3 && f.y > o.y + 12 && f.vy < 0) dmg *= 1.3;
+    if (f.hero === 2 && !grab && source !== "barrel" && ++f.spells % 3 === 0) {
+      dmg *= 1.5;
+      this.emit(f, "Resonans!");
+    }
     dmg *= f.boost ? 1.5 : 1;
     o.damage += dmg;
     o.meter = Math.min(100, o.meter + dmg * 0.3);
     f.meter = Math.min(100, f.meter + dmg * 0.5);
     let v =
-      power * (1 + o.damage / 89) * (o.big ? 0.88 : 1) * (f.giant ? 1.28 : 1);
+      power *
+      (1 + o.damage / 89) *
+      (o.big ? 0.88 - Math.min(0.14, o.damage * 0.001) : 1) *
+      (f.giant ? 1.28 : 1);
     o.vx = (grab ? f.dir : Math.sign(o.x - f.x) || f.dir) * v;
     o.vy = v * (grab && f.prev.has("up") ? 1.55 : 0.64);
     // Keep launch distance independent of the longer counterattack lockout.
@@ -240,6 +270,9 @@ export class Game {
       linker ? minimum : Math.max(launch, minimum - 8 * (o.chain - 1)),
     );
     o.launch = launch;
+    if (source === "strike" && f.move === "heavy" && !light) {
+      o.impact = f.big ? 6 : 4;
+    }
     o.ground = -1;
     this.emit(o, "+" + Math.round(dmg) + "%");
     this.sound(f, power >= 12 ? "smash" : "hit");
@@ -247,6 +280,21 @@ export class Game {
   step(keys: Keys, second = this.bot()) {
     if (this.fighters.some((f) => !f.lives)) return;
     this.tick++;
+    if (this.fighters.some((f) => f.impact)) {
+      for (const f of this.fighters) if (f.impact) f.impact--;
+      return;
+    }
+    // The last six frames of a nova suspend the arena before detonation.
+    const stopping = this.fighters.filter(
+      (f) => f.move === "nova" && f.wind > 1 && f.wind <= 7,
+    );
+    if (stopping.length) {
+      for (const caster of stopping) {
+        caster.anim--;
+        caster.wind--;
+      }
+      return;
+    }
     if (this.tick % 480 === 0) {
       const visible = floors
         .slice(1)
@@ -292,6 +340,7 @@ export class Game {
         "parry",
         "boost",
         "giant",
+        "landing",
         "morph",
         "ghost",
         "wings",
@@ -299,7 +348,8 @@ export class Game {
       ] as const)
         if (f[a] > 0) f[a]--;
       f.meter = Math.min(100, f.meter + 1 / 120);
-      let free = !f.stun && !f.wind && !f.roll;
+      let free =
+        !(f.action === "heavy" && f.anim) && !f.stun && !f.wind && !f.roll;
       f.blocking = free && held("shield") && f.guard > 0 && !f.charge;
       if (f.blocking || f.roll) {
         f.lightWindow = 0;
@@ -388,6 +438,8 @@ export class Game {
               move = "upper";
             else if (f.queuedLight) move = "hit";
             if (move) {
+              if (move === "dash" && f.hero === 3)
+                move = f.leapt ? "" : f.owl ? "dive" : "pounce";
               if (move === "down" && f.hero === 3 && f.morph) move = "";
               if (move === "rise" && f.rose && f.ground < 0) move = "";
               if (move) {
@@ -400,7 +452,7 @@ export class Game {
                     : move === "beer"
                       ? 28
                       : move === "heavy"
-                        ? 14
+                        ? heavyMove(f).wind
                         : move === "golf"
                           ? 2
                           : f.big
@@ -418,9 +470,25 @@ export class Game {
                         ? 10
                         : 21);
                 f.anim = f.wind + 10;
+                if (move === "heavy") {
+                  f.anim = f.cd = f.wind + heavyMove(f).recovery - 1;
+                  f.vx = 0;
+                  f.flip = 0;
+                }
+                if (move === "pounce" || move === "dive") {
+                  f.leapt = true;
+                  f.flip = 0;
+                  f.wind = f.owl ? 17 : 22;
+                  f.anim = f.wind + 10;
+                  f.cd = f.anim + 12;
+                  f.vy = f.owl ? (f.ground >= 0 ? 9 : 2) : 6.6;
+                  f.vx = f.dir * (f.owl ? 9 : 8);
+                  f.ground = -1;
+                  this.sound(f, "jump");
+                }
                 f.queuedLight = false;
                 if (move === "hit") {
-                  const moves = lightMoves(f.hero);
+                  const moves = lightMoves(f.hero, f.owl);
                   f.lightIndex = f.lightWindow ? f.lightIndex + 1 : 0;
                   const strike = moves[f.lightIndex];
                   f.wind = strike.wind;
@@ -445,10 +513,7 @@ export class Game {
                     f.x += f.dir * 145;
                     f.inv = Math.max(f.inv, 10);
                     f.vx = 0;
-                  } else
-                    f.vx =
-                      f.dir *
-                      (f.hero === 3 ? (f.owl ? 21 : 18) : f.big ? 11 : 16);
+                  } else f.vx = f.dir * (f.big ? 11 : 16);
                 }
                 if (move === "down" && f.hero === 3) {
                   f.owl = !f.owl;
@@ -469,7 +534,12 @@ export class Game {
           }
         }
         const returning = offstage && dx * f.x < 0;
-        if (!f.roll && (f.move !== "dash" || !f.anim))
+
+        if (
+          !f.roll &&
+          (f.move !== "dash" || !f.anim) &&
+          !(f.wind && ["pounce", "dive", "heavy"].includes(f.move))
+        )
           f.vx +=
             (dx *
               (returning
@@ -498,7 +568,7 @@ export class Game {
           Math.min(
             f.big ? 7 : 4,
             f.action === "hit"
-              ? lightMoves(f.hero)[f.lightIndex].wind
+              ? lightMoves(f.hero, f.owl)[f.lightIndex].wind
               : f.big
                 ? 7
                 : 3,
@@ -506,7 +576,20 @@ export class Game {
         !["down", "beer", "golf"].includes(f.move)
       )
         this.sound(f, "swing");
+      if (!f.stun && f.move === "dive" && f.wind === 10) f.vy = -15;
+      if (
+        !f.stun &&
+        f.move === "dive" &&
+        f.wind > 1 &&
+        ((f.ground >= 0 && f.wind < 10) ||
+          (f.vy < 0 &&
+            Math.abs(f.x - o.x) < 66 &&
+            f.y - o.y < 56 &&
+            f.y >= o.y))
+      )
+        f.wind = 1;
       if (!f.stun && f.wind && !--f.wind) {
+        if (f.move === "heavy" && f.hero === 2) this.sound(f, "smash");
         if (f.move === "beer") this.sound(f, "slam");
         if (f.move === "golf") this.sound(f, "golf");
         let m = f.move,
@@ -516,7 +599,7 @@ export class Game {
           heavy = m === "heavy",
           grab = m === "grab";
         const light =
-          m === "hit" ? lightMoves(f.hero)[f.lightIndex] : undefined;
+          m === "hit" ? lightMoves(f.hero, f.owl)[f.lightIndex] : undefined;
         if (m === "special" && (f.hero === 2 || f.owl)) {
           this.shots.push({
             x: f.x,
@@ -533,6 +616,22 @@ export class Game {
           this.sound(f, "slam");
           if (Math.hypot(dist, o.y - f.y) < (nova ? 315 : 230))
             this.hit(f, o, nova ? 32 : 40, nova ? 22 : 27);
+          return;
+        }
+        if (heavy) {
+          const h = heavyMove(f);
+          if (f.big) this.sound(f, "slam");
+          if (
+            dist * f.dir >= -20 &&
+            Math.abs(dist) < h.reach &&
+            Math.abs(o.y - f.y) < h.height
+          )
+            this.hit(f, o, h.damage, h.power);
+          return;
+        }
+        if (m === "pounce" || m === "dive") {
+          if (Math.abs(dist) < 78 && Math.abs(o.y - f.y) < 80)
+            this.hit(f, o, f.owl ? 14 : 16, f.owl ? 13 : 11);
           return;
         }
         let reach = light
@@ -563,26 +662,22 @@ export class Game {
                 ? 38
                 : golf
                   ? 24 + f.charge * 0.22
-                  : heavy
-                    ? 21
-                    : grab
-                      ? 9
-                      : f.big
-                        ? 14
-                        : 8,
+                  : grab
+                    ? 9
+                    : f.big
+                      ? 14
+                      : 8,
             light
               ? light.power
               : beer
                 ? 26
                 : golf
                   ? 13 + f.charge * 0.24
-                  : heavy
-                    ? 14
-                    : grab
-                      ? 11
-                      : f.big
-                        ? 10
-                        : 7,
+                  : grab
+                    ? 11
+                    : f.big
+                      ? 10
+                      : 7,
             grab,
             light,
           );
@@ -599,7 +694,9 @@ export class Game {
         if (f.launch) f.launch--;
         let old = f.y;
         f.vy = Math.max(
-          f.owl && !f.stun && held("jump") ? -2.4 : -17,
+          f.owl && !(f.move === "dive" && f.anim) && !f.stun && held("jump")
+            ? -2.4
+            : -17,
           f.vy - 0.55,
         );
         f.y += f.vy;
@@ -607,6 +704,8 @@ export class Game {
         floors.forEach(([x, w, y], j) => {
           let edge = Math.abs(f.x - x) - w / 2;
           if (edge <= 0 && old >= y && f.y <= y && f.vy <= 0) {
+            if (f.vy < -7) f.landing = 9;
+            f.leapt = false;
             f.y = y;
             f.vy = 0;
             f.ground = j;
@@ -693,6 +792,9 @@ export class Game {
           o,
           s.kind === "bolt" ? 12 : s.kind ? 7 : 22,
           s.kind === "bolt" ? 9 : s.kind ? 6 : 17,
+          false,
+          undefined,
+          s.kind ? "spell" : "barrel",
         );
         return false;
       }
