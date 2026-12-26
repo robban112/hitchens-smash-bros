@@ -6,7 +6,10 @@ def mat(hex):
     if hex in b.data.materials: return b.data.materials[hex]
     m=b.data.materials.new(hex)
     m.diffuse_color=[(int(hex[i:i+2],16)/255)**2.2 for i in [0,2,4]]+[1]
-    m.roughness=.65
+    m.use_nodes=True
+    shader=m.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value=m.diffuse_color
+    shader.inputs["Roughness"].default_value=.65
     return m
 def part(name,x,y,z,parent):
     obj=b.data.objects.new(name,None)
@@ -105,3 +108,4 @@ for big in [False,True]:
 b.data.objects['phille'].location.x=3
 for n in ['bobban','phille']:b.data.objects[n+'Alt'].hide_set(True)
 b.ops.wm.save_as_mainfile(filepath=str(root/'art'/'duel.blend'),compress=True)
+
