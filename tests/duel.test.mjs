@@ -86,3 +86,57 @@ test("jump pressed during the last frames of a windup is buffered", () => {
   for (let i = 0; i < 4; i++) g.step(new Set());
   assert.ok(f.y > 0);
 });
+
+test("a hit cancels a pending heavy strike and prevents immediate retaliation", () => {
+  const g = new Game(),
+    [a, b] = g.fighters;
+  b.x = a.x + 50;
+  for (let i = 0; i < 3; i++) g.step(new Set(["hit"]), new Set(["heavy"]));
+  assert.equal(b.wind, 0);
+  assert.equal(b.stun, 20);
+  for (let i = 0; i < 19; i++) g.step(new Set(), new Set(["hit"]));
+  assert.equal(a.damage, 0);
+  assert.equal(b.wind, 0);
+  g.step(new Set(), new Set(["hit"]));
+  assert.ok(b.wind > 0);
+});
+test("held shield staggers the attacker, allowing the blocker to punish", () => {
+  const g = new Game(),
+    [a, b] = g.fighters;
+  b.x = a.x + 50;
+  for (let i = 0; i < 9; i++)
+    g.step(new Set(i >= 6 ? ["hit"] : []), new Set(["shield"]));
+  assert.equal(a.stun, 26);
+  assert.equal(b.damage, 0);
+  assert.ok(b.guard < 90);
+  for (let i = 0; i < 7; i++) g.step(new Set(["hit"]), new Set(["hit"]));
+  assert.ok(a.damage > 0);
+  assert.equal(b.damage, 0);
+});
+test("contact-frame parry works from either side", () => {
+  for (const index of [0, 1]) {
+    const g = new Game(Boolean(index)),
+      a = g.fighters[index],
+      b = g.fighters[1 - index];
+    b.x = a.x + 50 * a.dir;
+    for (let t = 0; t < 3; t++) {
+      const pair = [new Set(["hit"]), new Set(t === 2 ? ["shield"] : [])];
+      if (index) pair.reverse();
+      g.step(...pair);
+    }
+    assert.equal(a.stun, 40);
+    assert.equal(b.damage, 0);
+  }
+});
+test("a broken shield or a grab leaves the defender vulnerable", () => {
+  for (const grab of [true, false]) {
+    const g = new Game(),
+      [a, b] = g.fighters;
+    b.blocking = true;
+    b.guard = 10;
+    g.hit(a, b, 10, 7, grab);
+    assert.equal(a.stun, 0);
+    assert.ok(b.stun > 0);
+    assert.equal(b.blocking, false);
+  }
+});

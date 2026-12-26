@@ -29,6 +29,9 @@ export function fighter(big: boolean, side: number, lives: number) {
     lives,
     meter: 0,
     stun: 0,
+    stunLength: 0,
+    launch: 0,
+    chain: 0,
     inv: 0,
     cd: 0,
     charge: 0,
@@ -114,20 +117,28 @@ export class Game {
     if (f.barrel) press("use");
     return k;
   }
+  // Cancel pending attacks, including charged swings, on the contact frame.
+  stagger(f: Fighter, frames: number) {
+    f.cd = 0;
+    f.stunLength = f.stun = Math.max(f.stun, frames);
+    f.wind = f.anim = f.charge = f.parry = f.flip = f.roll = f.hang = 0;
+    f.blocking = false;
+    f.action = f.move = "";
+    f.launch = 0;
+  }
   hit(f: Fighter, o: Fighter, dmg: number, power: number, grab = false) {
     if (o.inv) return;
     if (o.blocking && !grab && o.guard > 0) {
-      if (o.parry) {
-        f.stun = 32;
-        f.wind = 0;
-        this.emit(o, "Parering!");
-        return;
-      }
-      o.guard -= dmg * 2;
+      const perfect = o.parry > 0;
+      if (!perfect) o.guard -= dmg * 2;
       if (o.guard <= 0) {
-        o.stun = 95;
-        o.blocking = false;
+        this.stagger(o, 95);
         this.emit(o, "Sköldbrott!");
+      } else {
+        this.stagger(f, perfect ? 40 : 26);
+        f.vx = (Math.sign(f.x - o.x) || -f.dir) * 1.3;
+        o.cd = 0;
+        this.emit(o, perfect ? "Parering!" : "Block!");
       }
       return;
     }
@@ -139,11 +150,13 @@ export class Game {
       power * (1 + o.damage / 89) * (o.big ? 0.88 : 1) * (f.giant ? 1.28 : 1);
     o.vx = (grab ? f.dir : Math.sign(o.x - f.x) || f.dir) * v;
     o.vy = v * (grab && f.prev.has("up") ? 1.55 : 0.64);
-    o.stun = Math.min(45, Math.round(v + 5));
+    // Keep launch distance independent of the longer counterattack lockout.
+    const launch = Math.min(45, Math.round(v + 5));
+    o.chain = o.stun ? o.chain + 1 : 1;
+    const minimum = power >= 14 ? 32 : f.big ? 26 : 20;
+    this.stagger(o, Math.max(launch, minimum - 8 * (o.chain - 1)));
+    o.launch = launch;
     o.ground = -1;
-    o.hang = 0;
-    o.wind = o.charge = 0;
-    o.blocking = false;
     this.emit(o, "+" + Math.round(dmg) + "%");
   }
   step(keys: Keys, second = this.bot()) {
@@ -168,8 +181,7 @@ export class Game {
       ];
     }
     this.fighters.forEach((f, i) => {
-      let o = this.fighters[1 - i],
-        k = i ? second : keys;
+      const k = i ? second : keys;
       let held = (s: string) => k.has(s),
         tap = (s: string) => held(s) && !f.prev.has(s);
       let dx = Number(held("right")) - Number(held("left"));
@@ -195,8 +207,7 @@ export class Game {
         Math.min(100, f.guard + (f.blocking ? -0.36 : 0.24)),
       );
       if (f.blocking && f.guard === 0) {
-        f.stun = 95;
-        f.blocking = false;
+        this.stagger(f, 95);
         this.emit(f, "Sköldbrott!");
       }
       if (tap("jump") || held("jumpPress")) f.jumpBuffer = 8;
@@ -207,7 +218,7 @@ export class Game {
         f.vy = f.jumpBuffer ? 14 : -2;
         f.jumpBuffer = 0;
       }
-      if (free && !f.hang) {
+      if (free && !f.stun && !f.hang) {
         if (dx && !f.charge) f.dir = dx;
         if (tap("dodge") && (f.ground >= 0 || !f.used) && !f.cd) {
           f.used = f.ground < 0;
@@ -303,7 +314,12 @@ export class Game {
               f.vx) *
             0.58;
       }
-      if (f.wind && !--f.wind) {
+      f.prev = new Set(k);
+    });
+    // Read both players' defenses before resolving strikes, even on the last windup frame.
+    this.fighters.forEach((f, i) => {
+      const o = this.fighters[1 - i];
+      if (!f.stun && f.wind && !--f.wind) {
         let m = f.move,
           dist = o.x - f.x,
           beer = m === "beer",
@@ -357,9 +373,14 @@ export class Game {
         }
         f.charge = 0;
       }
+    });
+    this.fighters.forEach((f, i) => {
+      const o = this.fighters[1 - i],
+        held = (s: string) => f.prev.has(s);
       if (!f.hang) {
         f.x += f.vx;
-        if (f.stun) f.vx *= 0.976;
+        if (f.stun) f.vx *= f.launch ? 0.976 : 0.73;
+        if (f.launch) f.launch--;
         let old = f.y;
         f.vy = Math.max(-17, f.vy - 0.55);
         f.y += f.vy;
@@ -424,7 +445,7 @@ export class Game {
             f.barrel = true;
             break;
           case 8:
-            o.stun = 120;
+            this.stagger(o, 120);
             break;
           case 9:
             f.lives++;
@@ -437,7 +458,6 @@ export class Game {
           inv: 104,
         });
       }
-      f.prev = new Set(k);
     });
     this.shots = this.shots.filter((s) => {
       s.x += s.d * 11;
