@@ -49,6 +49,36 @@ const champions = [
       ["Q", "100%!!", "Drick ur stopet och slå fram en skumvåg längs marken."],
     ],
   },
+  {
+    name: "Bobbo",
+    role: "Magiker",
+    style: "Håll avstånd med arkan magi och blinka förbi fienden.",
+    moves: [
+      ["J × 3", "Stavserie", "Stöt, lyft och slå undan med staven."],
+      ["K", "Arkan blixt", "Skjut ett klot av arkan energi rakt fram."],
+      ["A/D + K", "Blinkning", "Teleportera dig ett kort steg och slå till."],
+      ["W + K", "Stjärnsprång", "Stig uppåt med en virvel av magi."],
+      ["S + K", "Arkan barriär", "Bli osårbar i en halv sekund."],
+      ["Q", "Brb vänta", "Skapa en stor nova som slungar bort fiender."],
+    ],
+  },
+  {
+    name: "Thiccel",
+    role: "Hamnskiftare",
+    style: "Jaga som panter. Håll hopp som uggla för att glidflyga.",
+    moves: [
+      ["J × 3", "Kloserie", "Två snabba riv följt av ett lyft."],
+      [
+        "K",
+        "Rivstorm / Fjäder",
+        "Riv runt dig som panter eller skjut en fjäder som uggla.",
+      ],
+      ["A/D + K", "Jakt", "Kasta dig framåt. Ugglan flyger längre."],
+      ["W + K", "Vildsprång", "Hoppa uppåt och slå undan fienden."],
+      ["S + K", "Byt form", "Växla mellan panter och uggla var 1,5 sekund."],
+      ["Q", "Månförmörkelse", "Utlös en kraftig stötvåg runt dig."],
+    ],
+  },
 ];
 export const names = champions.map((h) => h.name);
 const portraits: HTMLCanvasElement[] = [];
@@ -58,7 +88,7 @@ export function roster(onSelect: () => void) {
   let selected = 0;
   const cards = champions.map((h, i) => {
     const btn = document.createElement("button");
-    btn.className = "champion " + (i ? "red" : "blue");
+    btn.className = "champion " + ["blue", "red", "violet", "green"][i];
     btn.innerHTML =
       '<canvas width="440" height="440" aria-hidden="true"></canvas><span>' +
       h.name +
@@ -129,6 +159,16 @@ export function capturePortraits(source: HTMLCanvasElement) {
   portraits.forEach((canvas, i) => {
     const c = canvas.getContext("2d")!;
     c.clearRect(0, 0, 440, 440);
-    c.drawImage(source, (i ? 1134 : 416) - 225, 135, 450, 450, 0, 0, 440, 440);
+    c.drawImage(
+      source,
+      230 + i * 380 - 190 + (i === 1 ? 12 : 0),
+      188,
+      380,
+      380,
+      0,
+      0,
+      440,
+      440,
+    );
   });
 }

@@ -88,7 +88,7 @@ export class Duel {
         type: "frame",
         fighters: g.fighters,
         tick: g.tick,
-        shots: g.shots.map(({ x, y }) => ({ x, y })),
+        shots: g.shots.map(({ x, y, kind, d }) => ({ x, y, kind, d })),
         drop: g.drop,
         signals: this.signals,
       };

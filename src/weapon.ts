@@ -23,7 +23,7 @@ export function animateLight(
   f: Fighter,
   dir: number,
 ) {
-  const move = lightMoves(f.big)[f.lightIndex];
+  const move = lightMoves(f.hero)[f.lightIndex];
   const m = move.motion;
   const [start, impact, end] = strokes[m];
   const arm = get("Arm"),
@@ -78,7 +78,14 @@ export function animateLight(
     c.save();
     c.globalAlpha = 0.78 * clamp((finish + 4 - elapsed) / 4);
     c.shadowBlur = 9;
-    c.shadowColor = c.fillStyle = f.big ? "#ff8b23" : "#2aeaff";
+    c.shadowColor = c.fillStyle =
+      f.hero === 2
+        ? "#de75ff"
+        : f.hero === 3
+          ? "#35ffac"
+          : f.big
+            ? "#ff8b23"
+            : "#2aeaff";
     c.beginPath();
     for (const p of [...outer, ...inner.reverse()]) c.lineTo(...p);
     c.fill();

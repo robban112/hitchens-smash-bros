@@ -139,7 +139,14 @@ export function spell(
   const big = f.big,
     m = f.charge ? "golf" : f.action,
     bright = big ? "#ffdc62" : "#bcffff",
-    color = big ? "#ff5417" : "#0feaff",
+    color =
+      f.hero === 2
+        ? "#cd5cff"
+        : f.hero === 3
+          ? "#35ffc0"
+          : big
+            ? "#ff5417"
+            : "#0feaff",
     edge = big ? "#ff2361" : "#6d38ff";
   const t = f.wind || f.charge ? 0 : 1 - f.anim / 10;
   c.lineCap = "round";
@@ -171,7 +178,42 @@ export function spell(
         );
   } else {
     c.globalAlpha = 1 - t * t;
-    if (m === "beer") {
+    if (m === "nova" || m === "eclipse") {
+      const nova = m === "nova",
+        r = (nova ? 315 : 230) * Math.sqrt(t + 0.01);
+      ring(0, -40, r, color, 16);
+      ring(0, -40, r * 0.94, bright, 4);
+      for (let i = 0; i < 16; i++) {
+        const a = (i * tau) / 16 + t;
+        if (nova)
+          shard(
+            Math.cos(a) * r,
+            -40 + Math.sin(a) * r,
+            a,
+            54,
+            10,
+            i % 2 ? bright : color,
+          );
+        else
+          ring(
+            0,
+            -40,
+            r * (0.5 + i / 32),
+            i % 2 ? bright : color,
+            6,
+            a,
+            a + 0.9,
+          );
+      }
+    } else if (f.hero >= 2 && m === "down") {
+      for (let i = 0; i < 4; i++)
+        ring(0, -43, 36 + i * 9, color, 4, t * 5 + i * 2, t * 5 + i * 2 + 3);
+    } else if (f.hero === 2 && m === "dash") {
+      for (let i = 0; i < 7; i++)
+        ring(-145 + i * 24, -42, 46 - i * 4, i % 2 ? bright : color, 4);
+    } else if (m === "special" && (f.hero === 2 || f.owl)) {
+      ring(52, -40, 15 + 24 * t, color, 5);
+    } else if (m === "beer") {
       for (let side of [-1, 1])
         for (let i = 0; i < 28; i++) {
           let r = i * 14,

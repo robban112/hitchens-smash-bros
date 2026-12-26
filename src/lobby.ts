@@ -8,9 +8,10 @@ const count = field("count"),
   ready = btn("ready"),
   status = btn("status");
 import { roster, names as roles } from "./roster";
+const validHero = (i: number) => (Number.isInteger(i) && roles[i] ? i : 0);
 const normalize = (s: string) => s.toUpperCase().replace(/\s/g, "");
 export function lobby(
-  start: (a: boolean, b: boolean, lives: number) => void,
+  start: (a: number, b: number, lives: number) => void,
   home: () => void,
   packet: (msg: any) => void,
 ) {
@@ -69,8 +70,8 @@ export function lobby(
   }
   function begin() {
     if (!room) return;
-    const a = !!(room.host ? pick.selectedIndex : other),
-      b = !!(room.host ? other : pick.selectedIndex);
+    const a = room.host ? pick.selectedIndex : other,
+      b = room.host ? other : pick.selectedIndex;
     if (room.host) room.send({ type: "start", a, b, lives: +count.value });
     reset();
     active = true;
@@ -80,7 +81,7 @@ export function lobby(
   function receive(m: any) {
     if (!room || !m || typeof m !== "object") return;
     if (m.type === "pick" && !active) {
-      other = +!!m.hero;
+      other = validHero(m.hero);
       if (room.host) guestReady = m.ready === true;
       else if (Number.isInteger(m.lives) && m.lives >= 1 && m.lives <= 9)
         count.value = String(m.lives);
@@ -92,8 +93,8 @@ export function lobby(
       m.lives >= 1 &&
       m.lives <= 9
     ) {
-      other = +!!m.a;
-      pick.selectedIndex = +!!m.b;
+      other = validHero(m.a);
+      pick.selectedIndex = validHero(m.b);
       count.value = String(m.lives);
       begin();
     } else if (m.type === "lobby") {
@@ -119,8 +120,8 @@ export function lobby(
       deadline = 0;
       room.send({
         type: "start",
-        a: !!pick.selectedIndex,
-        b: !!other,
+        a: pick.selectedIndex,
+        b: other,
         lives: +count.value,
       });
     } else if (room.host && active) {
@@ -187,7 +188,9 @@ export function lobby(
   function menu() {
     btn("entry").hidden = false;
     btn("waiting").hidden = true;
-    pick.selectedIndex = btn("tank").classList.contains("on") ? 1 : 0;
+    pick.selectedIndex = Array.from(
+      document.querySelectorAll(".hero"),
+    ).findIndex((e) => e.classList.contains("on"));
     count.value = field("stocks").value;
     status.textContent =
       "Dela länken med en vän. Spelet kräver en direktanslutning.";

@@ -28,6 +28,7 @@ async function open(link) {
 let a, b;
 try {
   a = await open(url);
+  await a.screenshot({ path: "test-results/four.png" });
   await a.click("#online");
   await a.click("#create");
   await a.waitForSelector("#invite:visible");
@@ -44,7 +45,7 @@ try {
   await a.waitForSelector("#ready:enabled");
   assert.equal(await b.inputValue("#count"), "1");
   assert.match(await a.innerText("#peer"), /Phille/);
-  assert.equal(await b.locator("#roster button:disabled").count(), 2);
+  assert.equal(await b.locator("#roster button:disabled").count(), 4);
   await a.screenshot({ path: "test-results/lobby.png" });
   await a.click("#ready");
   await b.waitForSelector("#lobby:not([open])", { state: "attached" });
@@ -65,12 +66,34 @@ try {
   console.log("Guest input reached host and results match");
   await a.click("#back");
   await b.waitForSelector("#ready:enabled");
-  await b.locator("#roster button").first().click();
-  assert.match(await b.innerText("#details"), /Golfslag/);
+  await a.click("#roster button:nth-child(3)");
+  await b.click("#roster button:nth-child(4)");
+  await a.waitForFunction(() =>
+    document.querySelector("#peer").textContent.includes("Thiccel"),
+  );
+  await b.screenshot({ path: "test-results/thiccel.png" });
+  assert.match(await b.innerText("#details"), /Byt form/);
   await b.click("#ready");
   await a.click("#ready");
   await b.waitForSelector("#lobby", { state: "hidden" });
+  for (const page of [a, b])
+    await page.evaluate(() => {
+      const ctx = document.querySelector("#effects").getContext("2d"),
+        draw = ctx.fillText.bind(ctx);
+      ctx.fillText = (label, ...args) => {
+        if (String(label).startsWith("Uggla"))
+          document.body.dataset.owl = "yes";
+        draw(label, ...args);
+      };
+    });
   await b.waitForTimeout(550);
+  await b.keyboard.down("s");
+  await b.keyboard.down("k");
+  await b.waitForTimeout(220);
+  await b.keyboard.up("k");
+  await b.keyboard.up("s");
+  for (const page of [a, b]) await page.waitForSelector("body[data-owl=yes]");
+  await a.screenshot({ path: "test-results/owl.png" });
   await b.screenshot({ path: "test-results/rematch.png" });
   assert.deepEqual(errors, []);
   console.log("Rematch OK");

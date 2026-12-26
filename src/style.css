@@ -484,3 +484,46 @@ dialog h2 {
   left: 15cqw;
   right: 20cqw;
 }
+
+.hero {
+  width: 21%;
+  bottom: 21%;
+}
+.hero.blue {
+  left: 14.375%;
+}
+.hero.red {
+  left: 38.125%;
+}
+.violet {
+  left: 61.875%;
+  --t: #e99cff;
+  --fill: #6c29b4;
+}
+.green {
+  left: 85.625%;
+  --t: #6bffca;
+  --fill: #09705b;
+}
+#roster {
+  gap: 0.65cqw;
+}
+#roster button.champion {
+  padding-bottom: 0.3cqw;
+}
+#roster canvas {
+  width: 10.4cqw;
+  margin: auto;
+}
+.champion span {
+  font-size: 1.55cqw;
+}
+.champion small {
+  font-size: 0.77cqw;
+}
+#lobby .selectLayout h2 {
+  margin: 0 0 0.6cqw;
+}
+.matchSetup {
+  margin-top: 0.25cqw;
+}

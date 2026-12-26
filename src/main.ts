@@ -1,4 +1,4 @@
-import { capturePortraits } from "./roster";
+import { capturePortraits, names } from "./roster";
 let portraitsReady = false;
 import { lobby } from "./lobby";
 import { Duel } from "./duel";
@@ -29,6 +29,8 @@ const menu = el("menu"),
   stocks = el("stocks") as HTMLSelectElement;
 for (let n = 1; n <= 9; n++) stocks.add(new Option(String(n), String(n)));
 stocks.value = "3";
+const opponent = el("opponent") as HTMLSelectElement;
+names.forEach((name, i) => opponent.add(new Option(name, String(i))));
 document.querySelector("tbody")!.innerHTML = [
   "Rörelse|W A S D|Vänster spak",
   "Hoppa / dubbelhoppa|Mellanslag × 2|A / ✕ × 2",
@@ -43,7 +45,7 @@ document.querySelector("tbody")!.innerHTML = [
 ]
   .map((row) => "<tr><td>" + row.split("|").join("</td><td>") + "</td></tr>")
   .join("");
-let big = false,
+let chosen = 0,
   game = new Game(),
   state = "menu",
   last = 0,
@@ -52,14 +54,16 @@ let big = false,
   keys = new Set<string>(),
   prevPad = new Set<string>();
 let labels: { x: number; y: number; t: string; ttl: number }[] = [];
-function choose(v: boolean) {
-  big = v;
-  el("tank").classList.toggle("on", big);
-  el("rogue").classList.toggle("on", !big);
+const heroes = Array.from(
+  document.querySelectorAll<HTMLButtonElement>(".hero"),
+);
+function choose(v: number) {
+  chosen = (v + heroes.length) % heroes.length;
+  heroes.forEach((button, i) => button.classList.toggle("on", i === chosen));
 }
-el("tank").onclick = () => choose(true);
-el("rogue").onclick = () => choose(false);
-choose(false);
+heroes.forEach((b, i) => (b.onclick = () => choose(i)));
+choose(0);
+
 let jumpPresses = 0,
   lightPresses = 0;
 const bursts = new Bursts();
@@ -74,7 +78,9 @@ let duel: Duel | undefined;
 function play() {
   if (start.disabled) return;
   startSound();
-  game = new Game(big, +stocks.value, event, mode.selectedIndex);
+  game = new Game(chosen, +stocks.value, event, mode.selectedIndex);
+  if (opponent.value !== "")
+    game.fighters[1] = fighter(+opponent.value, 1, +stocks.value);
   game.sound = cue;
   state = "play";
   el("online").hidden = true;
@@ -108,8 +114,7 @@ function pause(over = false) {
   el("message").textContent = over
     ? game.fighters.every((f) => !f.lives)
       ? "Oavgjort!"
-      : (game.fighters.find((f) => f.lives)!.big ? "Phille" : "Bobban") +
-        " vinner!"
+      : names[game.fighters.find((f) => f.lives)!.hero] + " vinner!"
     : "Paus";
   pauseSound(over);
 }
@@ -173,7 +178,8 @@ window.onkeydown = (e) => {
     !e.repeat &&
     !(e.target instanceof HTMLSelectElement)
   ) {
-    if (["ArrowLeft", "ArrowRight"].includes(e.code)) choose(!big);
+    if (["ArrowLeft", "ArrowRight"].includes(e.code))
+      choose(chosen + (e.code === "ArrowLeft" ? -1 : 1));
     if (e.code === "Enter" && e.target === document.body) play();
   }
   if (state === "play" && bindings[e.code]) {
@@ -246,7 +252,9 @@ async function model(name: string, alternate = false) {
     obj.traverse((node) => {
       if (
         node instanceof T.Mesh &&
-        /^(1564db|30edff|df342c|ff7729)$/i.test(node.material.name)
+        /^(1564db|30edff|df342c|ff7729|6631bc|dc67ff|202042|27e7ab)$/i.test(
+          node.material.name,
+        )
       ) {
         node.material = node.material.clone();
         node.material.color.offsetHSL(0.36, 0, 0);
@@ -317,12 +325,17 @@ async function model(name: string, alternate = false) {
         obj.rotation.z =
           dir * (f.wind ? 0.32 : -0.47 * Math.sin(progress * Math.PI));
     } else get("Head").rotation.x = 0;
+    if (name === "owl" && !f?.anim) {
+      get("Arm").rotation.z = 0.72 * Math.sin(clock * 12);
+      get("Back").rotation.z = -get("Arm").rotation.z;
+    }
     obj.visible =
       f?.lives !== 0 && !(f?.ghost && Math.floor(clock * 10) % 6 !== 0);
   };
 }
-let models = await Promise.all(
-  ["bobban", "phille", "bobban", "phille"].map((n, i) => model(n, i >= 2)),
+const rigs = ["bobban", "phille", "bobbo", "thiccel", "owl"];
+const models = await Promise.all(
+  [...rigs, ...rigs].map((n, i) => model(n, i >= rigs.length)),
 );
 const online = lobby(
   (first, second, lives) => {
@@ -343,10 +356,10 @@ function draw() {
   for (const root of roots) root.visible = false;
   c.clearRect(0, 0, 1600, 900);
   if (state === "menu") {
-    for (let i = 0; i < 2; i++) {
-      let x = i ? 1184 : 416;
-      oval(c, x, 574, 174, 13, "#130d27aa");
-      models[i](x, 562, i === +big ? 120 : 112, i ? -1 : 1);
+    for (let i = 0; i < 4; i++) {
+      let x = 230 + i * 380 + (i === 1 ? 36 : 0);
+      oval(c, x, 574, 125, 10, "#130d27aa");
+      models[i](x, 562, i === chosen ? 104 : 96, i % 2 ? -1 : 1);
     }
   } else {
     let [a, b] = game.fighters;
@@ -374,19 +387,34 @@ function draw() {
     const [dx, dy, item] = game.drop;
     if (game.drop.length) drawDrop(c, item, X(dx), Y(dy), zoom, game.tick);
     for (const s of game.shots)
-      drawBarrel(c, X(s.x), Y(s.y), zoom, game.tick, s.d);
+      if (s.kind) {
+        const px = X(s.x),
+          py = Y(s.y),
+          bolt = s.kind === "bolt";
+        c.save();
+        c.translate(px, py);
+        c.scale(zoom * s.d, zoom);
+        c.shadowColor = bolt ? "#c451ff" : "#26ffb3";
+        c.shadowBlur = 15;
+        for (let j = 5; j >= 0; j--)
+          oval(
+            c,
+            -j * 9,
+            Math.sin(j + game.tick * 0.25) * 4,
+            bolt ? 18 - j * 2 : 22 - j * 2,
+            bolt ? 17 - j * 2 : 7 - j,
+            j ? c.shadowColor : "#fff",
+          );
+        c.restore();
+      } else drawBarrel(c, X(s.x), Y(s.y), zoom, game.tick, s.d);
     game.fighters.forEach((f, i) => {
       let x = X(f.x),
         y = Y(f.y),
         size = f.giant ? 2 : 1,
         clr = i ? "#ff785f" : "#52e0ff";
-      models[+f.big + (a.big === b.big && i === 1 ? 2 : 0)](
-        x,
-        y,
-        zoom * 32 * size,
-        f.dir,
-        f,
-      );
+      models[
+        (f.owl ? 4 : f.hero) + (a.hero === b.hero && i === 1 ? rigs.length : 0)
+      ](x, y, zoom * 32 * size, f.dir, f);
       if (!f.lives) return;
       if (f.blocking || f.inv) {
         oval(c, x, y - 46 * zoom, 55 * zoom, 56 * zoom, "#6adaff33");
@@ -444,7 +472,7 @@ function draw() {
       rect(c, h, 20, 7, 103, clr, 4);
       text(
         c,
-        (f.big ? "PHILLE" : "BOBBAN") + "   " + f.lives + " ♥",
+        names[f.hero].toUpperCase() + "   " + f.lives + " ♥",
         h + 22,
         61,
         30,
@@ -464,6 +492,17 @@ function draw() {
         "#ffdb68",
         "right",
       );
+      if (f.hero === 3)
+        text(
+          c,
+          (f.owl ? "Uggla" : "Panter") +
+            "  •  S + K  " +
+            (f.morph ? (f.morph / 60).toFixed(1) + " s" : "Redo"),
+          h + 335,
+          150,
+          20,
+          "#6affcc",
+        );
       if (f.barrel) {
         c.drawImage(icons[7], h + 18, 125, 42, 42);
         text(c, "I • Kasta tunna", h + 150, 155, 22);
@@ -506,7 +545,7 @@ function loop(ms: number) {
         (p.has("left") && !prevPad.has("left")) ||
         (p.has("right") && !prevPad.has("right"))
       )
-        choose(!big);
+        choose(chosen + (p.has("left") ? -1 : 1));
       if (p.has("jump") && !prevPad.has("jump")) play();
     }
     if (p.has("pause") && !prevPad.has("pause")) {

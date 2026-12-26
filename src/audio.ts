@@ -125,7 +125,11 @@ export function cue(f: Fighter, kind: string) {
     weapon = big ? "axe" : "sword",
     v = 0.97 + Math.random() * 0.06;
   switch (kind) {
+    case "shift":
+      sample("magic", 0.52, f.hero === 2 ? 0.76 : 1.55, p);
+      break;
     case "swing": {
+      if (f.hero === 2) sample("magic", 0.32, 1.14, p);
       const n = f.action === "hit" ? f.lightIndex : 0;
       const heavy = f.action === "heavy";
       sample(weapon, heavy ? 0.49 : 0.31, v * (heavy ? 0.8 : 1 + n * 0.09), p);
