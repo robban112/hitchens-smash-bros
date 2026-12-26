@@ -1,4 +1,5 @@
-import type { Game, Fighter } from "./game";
+import { Prediction } from "./prediction";
+import { Game, type Fighter } from "./game";
 import type { Room } from "./network";
 import { cue } from "./audio";
 type Signal = [number, string, boolean, number, number];
@@ -9,6 +10,8 @@ type Snapshot = {
   shots: Game["shots"];
   drop: number[];
   signals: Signal[];
+  ack: number[];
+  previous: string[][];
 };
 
 export interface Session {
@@ -21,15 +24,25 @@ export class Duel {
   private signals: Signal[] = [];
   private inputs = new Map<
     number,
-    { keys: Set<string>; presses: Set<string>; time: number }
+    { keys: Set<string>; presses: Set<string>; time: number; seq: number }
   >();
-  private lastKeys = "";
-  private lastTime = 0;
+  private prediction?: Prediction;
+  visual(i: number, f: Fighter) {
+    return this.prediction?.visual(i, f, performance.now()) ?? f;
+  }
+  get ping() {
+    return Math.max(
+      0,
+      ...Array.from(this.room.links.values(), (link) => link.ping),
+    );
+  }
   constructor(
     private game: Game,
     private room: Session,
     private event: (f: Fighter, t: string) => void,
   ) {
+    if (!room.host)
+      this.prediction = new Prediction(room.local, () => new Game());
     if (room.host) {
       const relay = (f: Fighter, t: string, sound: boolean) => {
         if (room.links.size)
@@ -63,15 +76,25 @@ export class Duel {
         keys,
         presses: current.presses,
         time: performance.now(),
+        seq: Number.isSafeInteger(m.seq) ? m.seq : 0,
       });
     } else if (m.type === "frame" && m.tick >= g.tick) {
       const s = m as Snapshot;
       if (s.fighters?.length !== g.fighters.length || !Array.isArray(s.signals))
         return;
+      const old = g.fighters;
       g.tick = s.tick;
       g.fighters = s.fighters;
       g.drop = s.drop;
       g.shots = s.shots;
+      if (s.previous && s.ack)
+        this.prediction?.rebase(
+          g,
+          s.ack[this.room.local],
+          s.previous,
+          performance.now(),
+          old,
+        );
       for (const [index, t, sound, x, y] of s.signals) {
         const f = { ...g.fighters[index], x, y };
         if (sound) cue(f, t);
@@ -84,12 +107,8 @@ export class Duel {
       now = performance.now();
     if (!this.room.host) {
       const keys = [...local].sort();
-      const signature = keys.join(",");
-      if (signature !== this.lastKeys || now - this.lastTime > 150) {
-        this.room.send({ type: "input", keys });
-        this.lastTime = now;
-        this.lastKeys = signature;
-      }
+      const seq = this.prediction!.push(keys);
+      this.room.send({ type: "input", keys, seq });
       return;
     }
     const inputs = g.fighters.map((_, i) => {
@@ -107,6 +126,8 @@ export class Duel {
       const frame = {
         type: "frame",
         fighters: g.fighters,
+        previous: g.fighters.map((f) => [...f.prev]),
+        ack: g.fighters.map((_, i) => this.inputs.get(i)?.seq ?? 0),
         tick: g.tick,
         shots: g.shots.map(({ x, y, kind, d }) => ({ x, y, kind, d })),
         drop: g.drop,

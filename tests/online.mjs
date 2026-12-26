@@ -93,6 +93,7 @@ try {
       const ctx = document.querySelector("#effects").getContext("2d"),
         draw = ctx.fillText.bind(ctx);
       ctx.fillText = (label, ...args) => {
+        if (/\d+ ms/.test(String(label))) document.body.dataset.ping = "yes";
         if (String(label).startsWith("Uggla"))
           document.body.dataset.owl = "yes";
         draw(label, ...args);
@@ -108,7 +109,11 @@ try {
   await a.screenshot({ path: "test-results/owl.png" });
   await b.screenshot({ path: "test-results/rematch.png" });
   assert.deepEqual(errors, []);
-  console.log("Rematch OK");
+  for (const page of [a, b]) await page.waitForSelector("body[data-ping=yes]");
+  console.log("Rematch and latency display OK");
+  await a.close();
+  await b.waitForSelector("#lobby", { state: "visible" });
+  console.log("Host disconnect returned guest to lobby");
 } catch (e) {
   for (const p of [a, b])
     if (p)

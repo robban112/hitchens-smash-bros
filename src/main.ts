@@ -513,6 +513,7 @@ function draw() {
         c.restore();
       } else drawBarrel(c, X(s.x), Y(s.y), zoom, game.tick, s.d);
     game.fighters.forEach((f, i) => {
+      f = duel?.visual(i, f) ?? f;
       let x = X(f.x),
         y = Y(f.y),
         size = f.giant ? 2 : 1,
@@ -685,6 +686,7 @@ function draw() {
               : online.room?.host
                 ? "Du är P1"
                 : "Du är P2") +
+            (duel.ping ? "   •   " + duel.ping + " ms" : "") +
             "   •   Esc Meny"
         : game.practice
           ? ""

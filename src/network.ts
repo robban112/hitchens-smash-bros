@@ -53,7 +53,11 @@ export class Room {
     if (data.error) throw Error(data.error);
     return data;
   }
+  ping = 0;
+  private pulse?: number;
   private reset() {
+    window.clearInterval(this.pulse);
+    this.ping = 0;
     clearTimeout(this.timer);
     const pc = this.pc;
     this.pc = undefined;
@@ -96,12 +100,21 @@ export class Room {
         live = true;
         if (this.host) void this.signal("seal").catch(() => {});
         this.opened();
+        const probe = () =>
+          this.send({ type: "ping", at: performance.now() }, true);
+        this.pulse = window.setInterval(probe, 1500);
+        probe();
       };
       channel.onmessage = (e) => {
         if (!current() || typeof e.data !== "string" || e.data.length > 32000)
           return;
         try {
-          this.receive(JSON.parse(e.data));
+          const m = JSON.parse(e.data);
+          if (m.type === "ping" && Number.isFinite(m.at))
+            this.send({ type: "pong", at: m.at }, true);
+          else if (m.type === "pong" && Number.isFinite(m.at))
+            this.ping = Math.max(1, Math.round(performance.now() - m.at));
+          else this.receive(m);
         } catch {
           fail();
         }
