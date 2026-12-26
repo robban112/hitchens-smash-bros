@@ -1,5 +1,5 @@
 import { fx as c, oval, text } from "./arena";
-import { bounds, type Fighter } from "./game";
+import { heavyMove, lightMoves, bounds, type Fighter } from "./game";
 const tau = 2 * Math.PI;
 function shard(
   x: number,
@@ -132,6 +132,23 @@ export function spell(
   z: number,
   tick: number,
 ) {
+  if (f.landing) {
+    c.save();
+    c.translate(x, y);
+    c.scale(z, z);
+    c.globalAlpha = f.landing / 10;
+    for (const d of [-1, 1])
+      for (let i = 1; i < 6; i++)
+        oval(
+          c,
+          d * (18 + i * (11 - f.landing) * 1.8),
+          -i * 2,
+          12,
+          6,
+          "#ffdb98",
+        );
+    c.restore();
+  }
   if (!f.anim && !f.charge) return;
   c.save();
   c.translate(x, y);
@@ -152,6 +169,154 @@ export function spell(
   c.lineCap = "round";
   c.shadowColor = color;
   c.shadowBlur = 10;
+  if (m === "heavy") {
+    const h = heavyMove(f),
+      t = 1 - f.anim / h.recovery,
+      ready = 1 - f.wind / h.wind;
+    const progress = Math.min(1, Math.max(0, 1 - f.wind / 6)) ** 2;
+    c.globalAlpha = Math.min(1, f.anim / 9);
+    if (f.hero === 2) {
+      // Hammer head drops into the telegraphed landing area.
+      c.save();
+      c.translate(130, -172 + progress * 144);
+      c.rotate(-0.25 * (1 - progress));
+      c.scale(0.3 + 0.7 * ready, 0.3 + 0.7 * ready);
+      c.fillStyle = "#692cbe";
+      c.strokeStyle = bright;
+      c.lineWidth = 4;
+      for (const [x, y, w, h] of [
+        [-6, -109, 12, 100],
+        [-67, -26, 134, 52],
+        [-76, -34, 19, 68],
+        [57, -34, 19, 68],
+      ]) {
+        c.fillRect(x, y, w, h);
+        c.strokeRect(x, y, w, h);
+      }
+      shard(8, 0, 0, 31, 20, "#ffbaff");
+      c.restore();
+      c.save();
+      c.scale(1, 0.17);
+      ring(130, -16, 25 + 48 * ready, color, 8);
+      c.restore();
+    } else if (f.wind) {
+      for (let i = 0; i < 8; i++) {
+        const a = (i * tau) / 8 + tick * 0.1,
+          r = 72 - 50 * ready;
+        shard(36 + Math.cos(a) * r, -49 + Math.sin(a) * r, a, 14, 3, bright);
+      }
+    }
+    if (!f.wind) {
+      if (f.big || f.hero === 2) {
+        const center = f.big ? 88 : 130;
+        for (let i = 0; i < 14; i++) {
+          let d = (i - 7) * 12;
+          shard(
+            center + d,
+            -6 - Math.sin(t * 3.14) * (21 + ((i * 37) % 70)),
+            i + t * 5,
+            15,
+            7,
+            i % 2 ? bright : color,
+          );
+          c.strokeStyle = color;
+          c.lineWidth = 4;
+          c.beginPath();
+          c.moveTo(center, 0);
+          c.lineTo(center + d * 0.52, 6);
+          c.lineTo(center + d, 2 + (i % 4) * 3);
+          c.stroke();
+        }
+      } else if (f.owl) {
+        for (let i = 0; i < 6; i++)
+          ring(
+            35 + i * 31 + 40 * t,
+            -48,
+            32 + 6 * i,
+            "#ccfff6",
+            6,
+            -1.23,
+            1.23,
+          );
+      } else if (f.hero === 3) {
+        for (const side of [-1, 1])
+          for (let j = 0; j < 5; j++)
+            shard(
+              58 + j * 11,
+              -42 + side * (18 + t * 34),
+              side * 1.57,
+              14,
+              5,
+              bright,
+            );
+      } else {
+        for (const side of [-1, 1])
+          for (const w of [11, 3]) {
+            c.lineWidth = w;
+            c.strokeStyle = w === 16 ? color : "white";
+            c.beginPath();
+            c.moveTo(35, -46 + side * 42);
+            c.quadraticCurveTo(85, -46, 128, -46 - side * 43);
+            c.stroke();
+          }
+      }
+    }
+    c.restore();
+    return;
+  }
+  if (m === "hit" && f.hero >= 2) {
+    const strike = lightMoves(f.hero, f.owl)[f.lightIndex];
+    const stage = (strike.duration - f.anim) / strike.wind;
+    c.globalAlpha = Math.min(1, f.anim / 7);
+    if (f.hero === 2) {
+      const r = Math.min(1, stage) * strike.reach;
+      if (f.lightIndex === 2) {
+        ring(0, -45, r, color, 10);
+        ring(0, -45, r * 0.8, bright, 3);
+      } else {
+        oval(c, r * 0.82, -44, 17 + f.lightIndex * 8, 17, color);
+        ring(r * 0.82, -44, 12, bright, 5);
+      }
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const a =
+          (f.lightIndex === 1 ? -1 : 1) * (Math.min(1, stage) * 1.9 - 1);
+        ring(
+          0,
+          -43,
+          strike.reach - i * 11,
+          i === 1 ? bright : color,
+          5,
+          a - 1.6,
+          a,
+        );
+      }
+    }
+    c.restore();
+    return;
+  }
+  if (m === "pounce" || m === "dive") {
+    for (let i = 0; i < 5; i++)
+      shard(
+        -22,
+        -32 - i * 9,
+        Math.atan2(-f.vy, 9),
+        58 + i * 4,
+        3,
+        i % 2 ? color : bright,
+      );
+    c.restore();
+    return;
+  }
+  if (m === "nova" && f.wind) {
+    ring(0, -46, 110, color, 6);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * tau) / 12;
+      shard(Math.cos(a) * 102, -46 + Math.sin(a) * 102, a, 12, 4, bright);
+    }
+    for (const a of [f.wind * 0.36, f.wind * 0.05])
+      shard(0, -46, a, 85, 5, bright);
+  }
   if (f.wind || f.charge) {
     let r = f.charge ? 22 + f.charge * 0.7 : m === "beer" ? 80 : 38;
     for (let i = 0; i < 9; i++) {
@@ -271,6 +436,17 @@ export function spell(
           1.34,
         );
     } else if (m === "dash") {
+      for (let j = 1; j <= 3; j++) {
+        c.save();
+        c.globalAlpha = 0.48 / j;
+        c.translate(-j * 43, 0);
+        c.rotate(-0.16);
+        oval(c, 0, -66, 22, 22, "#5623b9");
+        oval(c, 0, -31, 17, 28, "#343098");
+        shard(10, -67, -0.1, 17, 3, "#99faff");
+        shard(-20, -48, 0, 42, 6, color);
+        c.restore();
+      }
       for (let i = 0; i < 11; i++)
         shard(
           26 - i * 9,
@@ -291,6 +467,16 @@ export function spell(
         oval(c, x - 3, y - 4, 4, 3, "white");
       }
       ring(0, -54, 85, bright, 16, t * tau, t * tau + 4);
+    } else if (f.hero === 3 && m === "rise") {
+      for (let i = -2; i <= 2; i++)
+        shard(
+          i * 17,
+          -80 - t * 27,
+          -Math.PI / 2 + i * 0.14,
+          112,
+          5,
+          i % 2 ? color : bright,
+        );
     } else if (m === "rise" || m === "upper") {
       for (let i = 0; i < 5; i++)
         shard(

@@ -5,16 +5,17 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-swiftshader"],
 });
 try {
-  for (const big of [false, true]) {
+  for (const [i, id] of ["rogue", "tank", "mage", "cat", "owl"].entries()) {
+    const big = i === 1;
     const page = await browser.newPage({
       viewport: { width: 1056, height: 594 },
     });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(process.argv[2] || "http://127.0.0.1:5182/");
+    await page.goto(process.argv[2] || "http://127.0.0.1:5183/");
     await page.waitForSelector("#start:enabled");
     await page.selectOption("#mode", { index: 4 });
-    await page.click(big ? "#tank" : "#rogue");
+    await page.click("#" + (id === "owl" ? "cat" : id));
     await page.click("#start");
     await page.evaluate(() => {
       let time = performance.now();
@@ -29,17 +30,47 @@ try {
     await page.waitForFunction(() => !!window.frame, null, { polling: 40 });
     const advance = (n) => page.evaluate((n) => window.advance(n), n);
     await advance(5);
-    const durations = big ? [20, 22, 37] : [14, 15, 16, 30];
-    let offset = 0;
-    for (let i = 0; i < durations.length; i++) {
-      await page.keyboard.press("KeyJ");
-      const target = (big ? [8, 9, 12] : [4, 5, 6, 9])[i];
-      await advance(target + offset);
-      await page.screenshot({
-        path: "test-results/" + (big ? "axe" : "dagger") + i + ".png",
+    const press = async (keys, n) => {
+      for (const key of keys) await page.keyboard.down(key);
+      await advance(n);
+      for (const key of keys) await page.keyboard.up(key);
+    };
+    if (id === "owl") {
+      await press(["s", "k"], 3);
+      await advance(12);
+    }
+    const wind = [16, 29, 24, 19, 18][i];
+    await press(["l"], wind - 7);
+    const shot = async (label) =>
+      page.screenshot({
+        path: "test-results/" + id + label + ".png",
+        clip: { x: 120, y: 115, width: 480, height: 355 },
       });
-      await advance(durations[i] - target - 3);
-      offset = 3;
+    await shot("pull");
+    await advance(8);
+    await shot("impact");
+    await advance(38);
+    if (i >= 3) {
+      await press(["d", "k"], i === 3 ? 12 : 8);
+      await shot("flight");
+      await advance(42);
+    }
+    if (i < 2) {
+      const durations = big ? [20, 22, 37] : [14, 15, 16, 30];
+      let offset = 0;
+      for (let i = 0; i < durations.length; i++) {
+        await page.keyboard.press("KeyJ");
+        const target = (big ? [8, 9, 12] : [4, 5, 6, 9])[i];
+        await advance(target + offset);
+        await page.screenshot({
+          path: "test-results/" + (big ? "axe" : "dagger") + i + ".png",
+        });
+        await advance(durations[i] - target - 3);
+        offset = 3;
+      }
+    } else {
+      await press(["j"], 4);
+      await shot("light");
     }
     assert.deepEqual(errors, []);
     await page.close();

@@ -1,3 +1,4 @@
+import { rigPose } from "./poses";
 import { capturePortraits, names } from "./roster";
 let portraitsReady = false;
 import { lobby } from "./lobby";
@@ -262,8 +263,10 @@ async function model(name: string, alternate = false) {
     });
   scene.add(obj);
   let get = (id: string) => obj.getObjectByName(name + id)!;
-  const shoulder = get("Arm").position.clone();
+  const shoulder = get("Arm").position.clone(),
+    rig = rigPose(name, get);
   return (x: number, y: number, scale: number, dir: number, f?: Fighter) => {
+    rig.reset();
     let walk = f && Math.abs(f.vx) > 1 ? Math.sin(clock * 15) * 0.64 : 0;
     let a = f?.action,
       charging = f?.charge || 0,
@@ -307,11 +310,15 @@ async function model(name: string, alternate = false) {
     get("R").rotation.x = -walk;
     get("Head").rotation.y = 0.06 * Math.sin(clock * 3);
     if (f?.anim && a === "hit") {
-      animateLight(obj, get, shoulder, f, dir);
-    } else if (f?.anim && !f.flip) {
+      if (f.hero < 2) animateLight(obj, get, shoulder, f, dir);
+    } else if (
+      f?.anim &&
+      !f.flip &&
+      !["heavy", "pounce", "dive"].includes(f.action)
+    ) {
       const progress = f.wind ? 0 : 1 - f.anim / 10;
       const drinking = f.big && (a === "down" || a === "beer");
-      if (a === "special" || a === "rise")
+      if ((a === "special" || a === "rise") && f.hero < 2)
         obj.rotation.y += dir * progress * 2 * Math.PI;
       if (a === "dash") obj.rotation.z = -dir * (f.big ? 0.48 : 0.76);
       if (a === "upper" || a === "rise")
@@ -329,6 +336,7 @@ async function model(name: string, alternate = false) {
       get("Arm").rotation.z = 0.72 * Math.sin(clock * 12);
       get("Back").rotation.z = -get("Arm").rotation.z;
     }
+    rig.pose(f, clock, walk);
     obj.visible =
       f?.lives !== 0 && !(f?.ghost && Math.floor(clock * 10) % 6 !== 0);
   };
@@ -377,8 +385,11 @@ function draw() {
     );
     let midX = (left + right) / 2,
       midY = (top + bottom) / 2;
-    let X = (x: number) => 800 + (x - midX) * zoom,
-      Y = (y: number) => 533 - (y - midY) * zoom;
+    const shake = Math.max(a.impact, b.impact) * 1.6;
+    let X = (x: number) =>
+        800 + shake * Math.sin(clock * 149) + (x - midX) * zoom,
+      Y = (y: number) =>
+        533 + shake * Math.cos(clock * 112) - (y - midY) * zoom;
     c.save();
     c.translate(X(0), Y(0));
     c.scale(zoom, zoom);
@@ -416,13 +427,16 @@ function draw() {
         (f.owl ? 4 : f.hero) + (a.hero === b.hero && i === 1 ? rigs.length : 0)
       ](x, y, zoom * 32 * size, f.dir, f);
       if (!f.lives) return;
+      if (f.impact) {
+        oval(c, x, y - 46 * zoom, 54 * zoom, 54 * zoom, "#fffbb0aa");
+      }
       if (f.blocking || f.inv) {
         oval(c, x, y - 46 * zoom, 55 * zoom, 56 * zoom, "#6adaff33");
         c.strokeStyle = clr;
         c.lineWidth = 3;
         c.stroke();
       }
-      if (f.action !== "hit" || f.charge)
+      if (f.action !== "hit" || f.charge || f.hero >= 2)
         spell(f, x, y, zoom * size, game.tick);
       if (f.stun) {
         const top = y - zoom * 96 * size;

@@ -26,6 +26,7 @@ export function animateLight(
   const move = lightMoves(f.hero)[f.lightIndex];
   const m = move.motion;
   const [start, impact, end] = strokes[m];
+  const reverse = m === "reverse";
   const arm = get("Arm"),
     blade = get("Weapon");
   const elapsed = move.duration - f.anim;
@@ -57,6 +58,12 @@ export function animateLight(
     blade.rotation.z =
       mix(angle, -0.6, rest) - arm.rotation.z - obj.rotation.z * dir;
     get("Back").rotation.z = -0.5 - extension * 1.35;
+    if (reverse) {
+      get("Back").position.x = origin.x + 0.18;
+      get("Back").rotation.z = 1.5 * extension;
+      get("Second").rotation.z =
+        angle - get("Back").rotation.z - obj.rotation.z * dir;
+    }
     get("Head").rotation.x = extension * 0.13;
     get("L").rotation.x = -extension * 0.66;
     get("R").rotation.x = extension * 0.66;
@@ -64,10 +71,16 @@ export function animateLight(
   // Sample the mesh in camera space so a fast swing still draws a continuous
   // ribbon when a browser skips a frame. The orthographic viewport is 1600×900.
   const point = (length: number) => {
-    const p = blade.localToWorld(new Vector3(0, length, 0));
+    const p = (reverse ? get("Second") : blade).localToWorld(
+      new Vector3(0, length, 0),
+    );
     return [800 + p.x, 450 - p.y] as const;
   };
-  if (elapsed >= contact - 1 && elapsed <= finish + 3) {
+  if (
+    !(f.big && f.lightIndex === 2) &&
+    elapsed >= contact - 1 &&
+    elapsed <= finish + 3
+  ) {
     const outer = [],
       inner = [];
     for (let j = 0; j <= 12; j++) {
@@ -78,14 +91,7 @@ export function animateLight(
     c.save();
     c.globalAlpha = 0.78 * clamp((finish + 4 - elapsed) / 4);
     c.shadowBlur = 9;
-    c.shadowColor = c.fillStyle =
-      f.hero === 2
-        ? "#de75ff"
-        : f.hero === 3
-          ? "#35ffac"
-          : f.big
-            ? "#ff8b23"
-            : "#2aeaff";
+    c.shadowColor = c.fillStyle = f.big ? "#ff8b23" : "#2aeaff";
     c.beginPath();
     for (const p of [...outer, ...inner.reverse()]) c.lineTo(...p);
     c.fill();
@@ -97,4 +103,8 @@ export function animateLight(
     c.restore();
   }
   pose(elapsed);
+  if (reverse) {
+    arm.rotation.z = -0.22;
+    blade.rotation.z = -0.42;
+  }
 }
