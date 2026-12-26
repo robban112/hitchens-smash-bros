@@ -1,3 +1,5 @@
+import { capturePortraits } from "./roster";
+let portraitsReady = false;
 import { lobby } from "./lobby";
 import { Duel } from "./duel";
 
@@ -488,6 +490,10 @@ function draw() {
     );
   }
   renderer.render(scene, camera);
+  if (state === "menu" && !portraitsReady) {
+    capturePortraits(renderer.domElement);
+    portraitsReady = true;
+  }
 }
 function loop(ms: number) {
   clock = ms / 1000;

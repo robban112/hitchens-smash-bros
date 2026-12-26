@@ -114,16 +114,20 @@
             <output id="roomCode"></output>
             <button id="copy">Kopiera länk</button>
           </div>
-          <div class="mix">
-            <label
-              >Din hjälte<select id="pick">
-                <option>Bobban</option>
-                <option>Phille</option>
-              </select></label
-            >
-            <label>Liv<select id="count"></select></label>
+          <div class="selectLayout">
+            <div>
+              <h2>Välj din hjälte</h2>
+              <div id="roster" role="group" aria-label="Välj din hjälte"></div>
+              <div class="matchSetup">
+                <label
+                  >Liv
+                  <select id="count"></select
+                ></label>
+                <div id="peer"></div>
+              </div>
+            </div>
+            <div id="details" aria-live="polite"></div>
           </div>
-          <div id="peer"></div>
           <button id="ready" disabled>Redo</button>
           <button id="retry" hidden>Försök igen</button>
         </div>

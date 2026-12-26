@@ -4,11 +4,10 @@ const btn = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const field = (id: string) => document.getElementById(id) as HTMLSelectElement;
 const panel = document.getElementById("lobby") as HTMLDialogElement;
 const code = document.getElementById("code") as HTMLInputElement;
-const pick = field("pick"),
-  count = field("count"),
+const count = field("count"),
   ready = btn("ready"),
   status = btn("status");
-const roles = ["Bobban", "Phille"];
+import { roster, names as roles } from "./roster";
 const normalize = (s: string) => s.toUpperCase().replace(/\s/g, "");
 export function lobby(
   start: (a: boolean, b: boolean, lives: number) => void,
@@ -21,6 +20,7 @@ export function lobby(
     active = false;
   let deadline = 0,
     expiry = 0;
+  const pick = roster(sync);
   count.innerHTML = field("stocks").innerHTML;
   function refresh() {
     if (!room) return;
@@ -203,7 +203,7 @@ export function lobby(
     e.preventDefault();
     leave();
   };
-  pick.onchange = count.onchange = sync;
+  count.onchange = sync;
   ready.onclick = () => {
     resumeSound();
     if (room?.host) {
