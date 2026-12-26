@@ -6,18 +6,18 @@ An original Swedish-language platform fighter. This first playtest features Bobb
 
 Select a fighter, starting lives and a bot difficulty. For local two-player play, choose **Spelare 2** and connect a controller for the second player. Solo players can use either input.
 
-### Online teams
+### Private game rooms
 
-1. Open **Spela online**, choose **2 mot 2** or **3 mot 3**, then **Skapa rum**.
-2. The creator is B1. Set each open blue or red seat to **Spelare** for a friend or **Dator** for a bot. Choose each bot's hero and difficulty. You can also play with bots in all other seats.
-3. Send each friend the unique **Kopiera länk** invitation beside their seat. Each link admits one player and expires after five minutes. Guests select **Anslut**, choose their hero and press **Redo**.
-4. The creator presses **Starta match**. Each fighter has individual lives. Friendly fire is off. The last team with survivors wins.
+1. Choose **Spela online → Skapa spelrum**. Use **Bjud in** to share one private link with all friends. They can also enter the 12-character room code.
+2. Change **Matchtyp** and **Liv** in the room. Connected players keep their heroes. A smaller format requires enough space for everyone. New positions default to bots. Switch **Dator** to **Spelare** for another guest.
+3. In team games, the host can move guests using the seat selector and set each bot's hero and difficulty. Each guest selects **Redo** again after settings change.
+4. Keep the host tab open. Return after a match or use Esc and **Avbryt till rummet** as host to change settings together.
 
-Run `node tests/teams.mjs http://localhost:5173/` for mixed teams. Add `--full` for six human seats, team results and a rematch.
+Run `node tests/teams.mjs http://localhost:5173/` for mixed teams. Add `--full` for six human seats or `--ffa` for a three-player free-for-all.
 
 ### Online duel
 
-1. Select **Spela online → Skapa rum** and send the link from **Kopiera länk** privately. Join within five minutes.
+1. Select **Spela online → Skapa spelrum** and send the link from **Bjud in** privately.
 2. The guest opens the link and clicks **Anslut**, or enters the 12-character code manually. Both players choose a fighter. The creator sets the stock count.
 3. The guest selects **Redo**. The creator selects **Starta duell**. Keep the host tab active. Use **Till lobbyn** after the match to play again.
 

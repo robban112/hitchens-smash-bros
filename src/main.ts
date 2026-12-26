@@ -178,7 +178,7 @@ function home() {
 }
 el("back").onclick = () => {
   if (duel) {
-    if (state === "over") online.back();
+    if (state === "over" || online.room?.host) online.back();
     else online.leave();
   } else home();
 };
@@ -403,7 +403,9 @@ const online = lobby(
     duel = new Duel(game, online.room!, event);
     el("help").textContent = "Meny";
     el("again").hidden = true;
-    el("back").textContent = "Lämna rum";
+    el("back").textContent = online.room?.host
+      ? "Avbryt till rummet"
+      : "Lämna rum";
   },
   home,
   (m, i) => duel?.receive(m, i),

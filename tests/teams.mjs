@@ -35,11 +35,8 @@ try {
     await host.getByLabel("P3 spelartyp").selectOption({ index: 0 });
     const players = [host];
     for (const i of [1, 2]) {
-      const seat = host.locator('[data-seat="' + i + '"]');
-      await seat.locator("button:enabled").waitFor();
-      const p = await open(
-        "#rum=" + (await seat.locator("span").last().innerText()),
-      );
+      await host.waitForSelector("#invite:visible");
+      const p = await open("#rum=" + (await host.innerText("#roomCode")));
       players.push(p);
       await p.click("#join");
       await p.waitForSelector("#ready:enabled");
@@ -83,9 +80,8 @@ try {
         await host.getByLabel(id + " spelartyp").selectOption({ index: 0 });
     const players = [host];
     for (const i of full ? [2, 3, 1, 4, 5] : size === 2 ? [2] : [2, 3]) {
-      const seat = host.locator('[data-seat="' + i + '"]');
-      await seat.locator("button:enabled").waitFor();
-      const code = await seat.locator("span").last().innerText();
+      await host.waitForSelector("#invite:visible");
+      const code = await host.innerText("#roomCode");
       assert.match(code, /^[A-F0-9]{12}$/);
       const guest = await open("#rum=" + code);
       players.push(guest);

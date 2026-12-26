@@ -152,7 +152,7 @@
         </form>
       </dialog>
       <dialog id="lobby">
-        <small>ONLINE · PRIVAT RUM</small>
+        <small>ONLINE · PRIVAT SPELRUM</small>
         <h2>Spela online</h2>
         <div id="entry">
           <label
@@ -163,7 +163,7 @@
               <option value="3">3 mot 3</option>
             </select></label
           >
-          <button id="create">Skapa rum</button>
+          <button id="create">Skapa spelrum</button>
           <p>eller ange en rumskod</p>
           <input
             id="code"
@@ -175,19 +175,25 @@
           <button id="join">Anslut</button>
         </div>
         <div id="waiting" hidden>
-          <div id="invite" hidden>
-            <output id="roomCode"></output>
-            <button id="copy">Kopiera länk</button>
+          <div id="roomSettings">
+            <label
+              >Matchtyp
+              <select id="roomFormat"></select
+            ></label>
+            <label
+              >Liv
+              <select id="count"></select
+            ></label>
+            <div id="invite" hidden>
+              <output id="roomCode"></output>
+              <button id="copy">Bjud in</button>
+            </div>
           </div>
           <div class="selectLayout">
             <div>
               <h2>Välj din hjälte</h2>
               <div id="roster" role="group" aria-label="Välj din hjälte"></div>
               <div class="matchSetup">
-                <label
-                  >Liv
-                  <select id="count"></select
-                ></label>
                 <div id="peer"></div>
               </div>
             </div>
