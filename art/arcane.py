@@ -63,6 +63,7 @@ for name in ['bobbo','thiccel','owl']:
             for j in range(14):
                 a=j*.19
                 shape(t,coat if j<11 else accent,-.35-.74*math.sin(a),.22,.63+.51*(1-math.cos(a)),.119,.1,.115)
+    rig(t,name)
     b.ops.object.select_all(action='DESELECT')
     for o in [t,*t.children_recursive]:o.select_set(True)
     b.ops.export_scene.gltf(filepath=str(root/'public'/(name+'.glb')),use_selection=True,export_animations=False)

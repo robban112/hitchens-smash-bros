@@ -72,10 +72,12 @@ for big in [False,True]:
     else:
         shape(club,steel,0,0,.51,.04,.04,.76,0,'box')
         shape(club,ink,.12,0,1.28,.22,.09,.115,0,'box')
+    rig(t,name)
     b.ops.object.select_all(action='DESELECT')
     for o in [t,*t.children_recursive]:o.select_set(True)
     b.ops.export_scene.gltf(filepath=str(root/'public'/(name+'.glb')),use_selection=True,export_animations=False)
 b.data.objects['phille'].location.x=3
 for n in ['bobban','phille']:b.data.objects[n+'Alt'].hide_set(True)
+b.context.preferences.filepaths.save_version=0
 b.ops.wm.save_as_mainfile(filepath=str(root/'art'/'duel.blend'),compress=True)
 

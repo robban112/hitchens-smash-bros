@@ -51,3 +51,45 @@ gold='ffb72b'
 skin='ffad76'
 steel='b8e3ff'
 brown='57233a'
+
+def joint(parent,name,origin,children):
+    pivot=part(name,*origin,parent)
+    for child in children:
+        child.parent=pivot
+        child.location-=pivot.location
+    return pivot
+
+def rig(t,name):
+    get=lambda suffix:b.data.objects[name+suffix]
+    for brow in get('Head').children:
+        if brow.location.y < -.5 and brow.location.z > .15 and brow.scale.x > .2:
+            brow.name=name+('BrowL' if brow.location.x<0 else 'BrowR')
+    if name=='bobbo':
+        joint(t,name+'Cape',(0,.25,1.53),[o for o in t.children if o.location.y>.2])
+    if name=='bobban':
+        left=part(name+'Second',-.23,-.19,-.39,get('Back'))
+        for mesh in get('Weapon').children:
+            copy=mesh.copy()
+            b.context.scene.collection.objects.link(copy)
+            copy.parent=left
+    if name=='thiccel':
+        for j in range(3):
+            shape(get('Back'),'eaffff',-.25-.09*j,-.19,-.25,.04,.05,.22,-.38,'cone')
+        jaw=part(name+'Jaw',0,-.38,-.24,get('Head'))
+        shape(jaw,ink,0,-.08,-.09,.34,.19,.15)
+        shape(jaw,'e04b68',0,-.18,-.07,.21,.115,.08)
+        for side in [-1,1]:
+            shape(jaw,'fffbea',side*.19,-.17,.01,.05,.05,.12,0,'cone')
+        joint(t,name+'Tail',(-.35,.22,.63),[m for m in t.children if m.location.y>.2])
+    if name=='owl':
+        for side in ['L','R']:
+            for j in range(3):
+                shape(get(side),'fff6ce',-.08+.13*j,-.32,-.46,.045,.065,.09,2.85,'cone')
+    for suffix,sign in [('Arm',1),('Back',-1)]:
+        arm=get(suffix)
+        lower=[o for o in arm.children if o.location.z<-.3 or (name=='owl' and abs(o.location.x)>.4)]
+        joint(arm,name+suffix+'Elbow',(.16*sign,0,-.21),lower)
+    for suffix in ['L','R']:
+        leg=get(suffix)
+        joint(leg,name+suffix+'Knee',(0,0,-.23),[o for o in leg.children if o.location.z<-.28])
+    joint(t,name+'Spine',(0,0,.65),[o for o in t.children if o.location.z>.65])
