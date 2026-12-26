@@ -3,7 +3,7 @@ import { Bursts, spell } from "./effects";
 import "./style.css";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { Game, floors, items, lightMoves, type Fighter } from "./game";
+import { Game, floors, items, type Fighter } from "./game";
 import { animateLight } from "./weapon";
 import { arena, fx as c, bg, rect, text, oval, platform } from "./arena";
 const el = (s: string) => document.getElementById(s)!;
@@ -280,13 +280,18 @@ function draw() {
     }
   } else {
     let [a, b] = game.fighters;
+    const inner = floors[0][1] / 2 - 100;
+    const left = Math.min(a.x, b.x, inner),
+      right = Math.max(a.x, b.x, -inner);
+    const bottom = Math.min(a.y, b.y),
+      top = Math.max(a.y, b.y, 0);
     let zoom = Math.min(
       1.65,
-      1330 / (Math.abs(a.x - b.x) + 375),
-      630 / (Math.abs(a.y - b.y) + 245),
+      1330 / (right - left + 375),
+      630 / (top - bottom + 245),
     );
-    let midX = (a.x + b.x) / 2,
-      midY = (a.y + b.y) / 2;
+    let midX = (left + right) / 2,
+      midY = (top + bottom) / 2;
     let X = (x: number) => 800 + (x - midX) * zoom,
       Y = (y: number) => 533 - (y - midY) * zoom;
     c.save();
@@ -316,19 +321,6 @@ function draw() {
       }
       if (f.action !== "hit" || f.charge)
         spell(f, x, y, zoom * size, game.tick);
-      if (f.action === "hit" && (f.anim || f.lightWindow)) {
-        const total = lightMoves(f.big).length;
-        for (let j = 0; j < total; j++)
-          rect(
-            c,
-            x + (j - total / 2) * 17,
-            y + 8,
-            14,
-            5,
-            j <= f.lightIndex ? clr : "#21162e",
-            2,
-          );
-      }
       if (f.stun) {
         const top = y - zoom * 96 * size;
         const width = 64 * zoom;
