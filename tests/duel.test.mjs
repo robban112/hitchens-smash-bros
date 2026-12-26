@@ -7,7 +7,7 @@ test("jump and drop through elevated platforms", () => {
   f.x = 0;
   const step = (...k) => g.step(new Set(k), new Set());
   step("jump");
-  for (let i = 0; i < 34; i++) step();
+  for (let i = 0; i < 34; i++) step(...(i < 10 ? ["jump"] : []));
   assert.equal(f.y, 119);
   step("down", "jump");
   for (let i = 0; i < 28; i++) step();

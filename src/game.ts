@@ -97,6 +97,12 @@ export function fighter(hero: number | boolean, side: number, lives: number) {
     air: 1,
     rose: false,
     jumpBuffer: 0,
+    hopWindow: 0,
+    fast: false,
+    command: "",
+    buffer: 0,
+    aim: 0,
+    vertical: 0,
     flip: 0,
     damage: 0,
     lives,
@@ -243,6 +249,9 @@ export class Game {
   stagger(f: Fighter, frames: number) {
     f.lightWindow = 0;
     f.queuedLight = false;
+    f.command = "";
+    f.buffer = f.hopWindow = f.jumpBuffer = 0;
+    f.fast = false;
     f.cd = 0;
     f.stunLength = f.stun = Math.max(f.stun, frames);
     f.wind = f.anim = f.charge = f.parry = f.flip = f.roll = f.hang = 0;
@@ -311,10 +320,17 @@ export class Game {
   step(keys: Keys, second?: Keys) {
     this.advance([keys, second]);
   }
+  private frozenKeys: Keys[] = [];
   advance(inputs: (Keys | undefined)[]) {
     if (this.over) return;
     this.tick++;
+    const remember = () =>
+      inputs.forEach((keys, i) => {
+        if (keys)
+          for (const key of keys) (this.frozenKeys[i] ??= new Set()).add(key);
+      });
     if (this.fighters.some((f) => f.impact)) {
+      remember();
       for (const f of this.fighters) if (f.impact) f.impact--;
       return;
     }
@@ -323,6 +339,7 @@ export class Game {
       (f) => f.move === "nova" && f.wind > 1 && f.wind <= 7,
     );
     if (stopping.length) {
+      remember();
       for (const caster of stopping) {
         caster.anim--;
         caster.wind--;
@@ -349,24 +366,49 @@ export class Game {
     }
     this.fighters.forEach((f, i) => {
       if (!f.lives) return;
-      const k = inputs[i] ?? this.bot(i);
+      const k = new Set(inputs[i] ?? this.bot(i));
+      for (const key of this.frozenKeys[i] ?? []) k.add(key);
+      this.frozenKeys[i]?.clear();
       let held = (s: string) => k.has(s),
         tap = (s: string) => held(s) && !f.prev.has(s);
       let dx = Number(held("right")) - Number(held("left"));
       if (f.lightWindow) f.lightWindow--;
-      // One follow-up may be buffered. Holding through stagger can start a
-      // counter on recovery, but cannot repeat the whole chain.
+
+      // Preserve the direction at button-down, even if the stick returns to neutral.
+      if (f.buffer > 0 && !--f.buffer) f.command = "";
       const lightPress =
         tap("hit") || held("hitPress") || (f.stun === 1 && held("hit"));
+      const command =
+        ["dodge", "grab", "special", "heavy", "ult", "use"].find((key) =>
+          tap(key),
+        ) || (lightPress ? "hit" : "");
+      if (command && !f.charge && (!held("shield") || command === "dodge")) {
+        f.command = command;
+        f.aim = dx;
+        f.vertical = +held("up") - +held("down");
+        f.buffer = 6;
+        if (command === "hit" && f.lightWindow && !dx && !f.vertical)
+          f.buffer = Math.max(6, f.cd + 1);
+      }
+      if (f.hopWindow) {
+        f.hopWindow--;
+        if (!held("jump") && f.vy > 0) {
+          f.vy = Math.min(f.vy, 7);
+          f.hopWindow = 0;
+        }
+      }
       if (
-        f.stun <= 1 &&
-        !held("shield") &&
-        !f.charge &&
-        !held("up") &&
-        lightPress &&
-        (f.cd <= 1 || f.lightWindow)
+        f.ground < 0 &&
+        f.vy <= 0 &&
+        !f.stun &&
+        !f.roll &&
+        tap("down") &&
+        !held("special") &&
+        !lightPress &&
+        !held("jump")
       )
-        f.queuedLight = true;
+        f.fast = true;
+
       for (let a of [
         "cd",
         "inv",
@@ -410,17 +452,22 @@ export class Game {
       }
       if (free && !f.stun && !f.hang) {
         if (dx && !f.charge) f.dir = dx;
-        if (tap("dodge") && (f.ground >= 0 || !f.used) && !f.cd) {
+        if (f.command === "dodge" && (f.ground >= 0 || !f.used) && !f.cd) {
+          f.command = "";
           f.used = f.ground < 0;
+          f.fast = false;
           f.roll = 12;
           this.sound(f, "roll");
           f.inv = Math.max(12, f.inv);
           f.cd = 28;
-          f.vx = f.dir * 11;
-          f.vy = 0;
+          const norm = Math.hypot(f.aim, f.vertical) || 1;
+          f.vx = f.used ? (11 * f.aim) / norm : f.dir * 11;
+          f.vy = f.used ? (11 * f.vertical) / norm : 0;
         } else if (!f.blocking) {
           if (f.jumpBuffer) {
             f.jumpBuffer = 0;
+            f.hopWindow = 0;
+            f.fast = false;
             if (held("down") && f.ground > 0) {
               f.y -= 5;
               f.vy = -2;
@@ -437,17 +484,27 @@ export class Game {
                 }
               } else {
                 f.vy = 13;
+                f.hopWindow = 7;
                 this.sound(f, "jump");
               }
               f.ground = -1;
             }
           }
           if (!f.cd) {
+            const cmd = f.command;
+            if (cmd && cmd !== "dodge") f.command = "";
+            const up = cmd ? f.vertical > 0 : held("up"),
+              down = cmd ? f.vertical < 0 : held("down"),
+              side = cmd ? f.aim : dx;
+            if (side && cmd) f.dir = side;
             let move = "";
             if (f.charge) {
               if (!held("ult") || f.charge >= 80) move = "golf";
               else f.charge++;
-            } else if (held("ult") && f.meter >= 100) {
+            } else if (
+              (cmd === "ult" || (!cmd && held("ult"))) &&
+              f.meter >= 100
+            ) {
               if (f.hero === 2) move = "nova";
               else if (f.hero === 3) move = "eclipse";
               else if (f.big) move = "beer";
@@ -455,23 +512,15 @@ export class Game {
                 f.charge = 1;
                 this.sound(f, "charge");
               }
-            } else if (held("use") && f.barrel) {
+            } else if (cmd === "use" && f.barrel) {
               this.shots.push({ x: f.x, y: f.y + 30, d: f.dir, f });
               f.barrel = false;
               this.sound(f, "throw");
-            } else if (tap("grab")) move = "grab";
-            else if (held("special"))
-              move = held("up")
-                ? "rise"
-                : held("down")
-                  ? "down"
-                  : dx
-                    ? "dash"
-                    : "special";
-            else if (held("heavy")) move = "heavy";
-            else if (held("up") && (tap("hit") || held("hitPress")))
-              move = "upper";
-            else if (f.queuedLight) move = "hit";
+            } else if (cmd === "grab") move = "grab";
+            else if (cmd === "special")
+              move = up ? "rise" : down ? "down" : side ? "dash" : "special";
+            else if (cmd === "heavy") move = "heavy";
+            else if (cmd === "hit") move = up ? "upper" : "hit";
             if (move) {
               if (move === "dash" && f.hero === 3)
                 move = f.leapt ? "" : f.owl ? "dive" : "pounce";
@@ -512,6 +561,8 @@ export class Game {
                 }
                 if (move === "pounce" || move === "dive") {
                   f.leapt = true;
+                  f.fast = false;
+                  f.hopWindow = 0;
                   f.flip = 0;
                   f.wind = f.owl ? 17 : 22;
                   f.anim = f.wind + 10;
@@ -540,6 +591,8 @@ export class Game {
                 if (move === "beer") this.emit(f, "100%!!");
                 if (move === "rise") {
                   f.rose = true;
+                  f.fast = false;
+                  f.hopWindow = 0;
                   f.vy = offstage ? 20 : 16;
                   f.ground = -1;
                 }
@@ -736,12 +789,14 @@ export class Game {
         if (f.stun) f.vx *= f.launch ? 0.976 : 0.73;
         if (f.launch) f.launch--;
         let old = f.y;
-        f.vy = Math.max(
-          f.owl && !(f.move === "dive" && f.anim) && !f.stun && held("jump")
-            ? -2.4
-            : -17,
-          f.vy - 0.55,
-        );
+        f.vy = f.fast
+          ? -20
+          : Math.max(
+              f.owl && !(f.move === "dive" && f.anim) && !f.stun && held("jump")
+                ? -2.4
+                : -17,
+              f.vy - 0.55,
+            );
         f.y += f.vy;
         f.ground = -1;
         floors.forEach(([x, w, y], j) => {
@@ -749,6 +804,8 @@ export class Game {
           if (edge <= 0 && old >= y && f.y <= y && f.vy <= 0) {
             if (f.vy < -7) f.landing = 9;
             f.leapt = false;
+            f.fast = false;
+            f.hopWindow = 0;
             f.y = y;
             f.vy = 0;
             f.ground = j;

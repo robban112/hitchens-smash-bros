@@ -65,6 +65,7 @@ function choose(v: number) {
 heroes.forEach((b, i) => (b.onclick = () => choose(i)));
 choose(0);
 
+const edges = new Set<string>();
 let jumpPresses = 0,
   lightPresses = 0;
 const bursts = new Bursts();
@@ -94,6 +95,7 @@ function play() {
   jumpPresses = 0;
   lightPresses = 0;
   keys.clear();
+  edges.clear();
   (document.activeElement as HTMLElement)?.blur();
 }
 function pause(over = false) {
@@ -104,12 +106,14 @@ function pause(over = false) {
       el("message").textContent = "Matchen fortsätter";
       el("resume").hidden = false;
       keys.clear();
+      edges.clear();
     } else overlay.hidden = true;
     return;
   }
   state = over ? "over" : "paused";
   jumpPresses = lightPresses = 0;
   keys.clear();
+  edges.clear();
   overlay.hidden = false;
   el("resume").hidden = over;
   el("message").textContent = over
@@ -191,6 +195,7 @@ window.onkeydown = (e) => {
       lightPresses = Math.min(2, lightPresses + 1);
     if (e.code === "Space" && !e.repeat)
       jumpPresses = Math.min(2, jumpPresses + 1);
+    if (!e.repeat) edges.add(bindings[e.code]);
     keys.add(bindings[e.code]);
     e.preventDefault();
   }
@@ -198,6 +203,7 @@ window.onkeydown = (e) => {
 window.onkeyup = (e) => keys.delete(bindings[e.code]);
 window.onblur = () => {
   keys.clear();
+  edges.clear();
   if (!duel) pause();
 };
 function pad(index: number) {
@@ -646,11 +652,13 @@ function loop(ms: number) {
         keys.add("hitPress");
         lightPresses--;
       }
+      const frameKeys = new Set([...keys, ...edges]);
+      edges.clear();
       if (duel)
-        duel.step(overlay.hidden ? new Set([...keys, ...p]) : new Set());
+        duel.step(overlay.hidden ? new Set([...frameKeys, ...p]) : new Set());
       else
         game.step(
-          mode.selectedIndex === 4 ? keys : new Set([...keys, ...p]),
+          mode.selectedIndex === 4 ? frameKeys : new Set([...frameKeys, ...p]),
           mode.selectedIndex === 4 ? p : undefined,
         );
       keys.delete("jumpPress");
