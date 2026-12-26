@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hitchens Smash Bros • Kolosseum</title>
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="background" width="1600" height="900"></canvas
+      ><canvas id="models"></canvas
+      ><canvas id="effects" width="1600" height="900"></canvas>
+      <header>
+        <b>HITCHENS <em>SMASH BROS</em></b
+        ><button id="help">⌨ &nbsp; Kontroller</button>
+      </header>
+      <section id="menu">
+        <div class="top">
+          <small>KOLOSSEUM &nbsp; / &nbsp; DUELL</small>
+          <h1>Välj din hjälte</h1>
+        </div>
+        <button class="hero blue" id="rogue">
+          <span>Bobban</span><i>Skurk · Snabb & smidig</i>
+        </button>
+        <button class="hero red" id="tank">
+          <span>Phille</span><i>Krigare · Tung & stark</i>
+        </button>
+        <strong>VS</strong>
+        <footer>
+          <label>Liv<select id="stocks"></select></label
+          ><button id="start" disabled>Laddar …</button
+          ><label
+            >Motstånd<select id="mode">
+              <option>Lätt</option>
+              <option selected>Medel</option>
+              <option>Svår</option>
+              <option>Expert</option>
+              <option>Spelare 2</option>
+            </select></label
+          >
+        </footer>
+      </section>
+      <section id="overlay" hidden>
+        <div class="box">
+          <h2 id="message"></h2>
+          <button id="resume">Fortsätt</button
+          ><button id="again">Ny duell</button
+          ><button id="back">Välj hjälte</button>
+        </div>
+      </section>
+      <dialog>
+        <h2>Kontroller</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Handling</th>
+              <th>Tangentbord</th>
+              <th>Xbox / PS</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p>
+          Riktning + special ändrar attacken. Håll nedåt och hoppa för att falla
+          igenom. Håll grepp för att fånga kanten.
+        </p>
+        <p>
+          Slå ut motståndaren ur arenan. Vid 100 % kraft kan Bobban hålla in Q
+          och släppa för ett golfslag. Phille dricker öl och slår yxan i marken.
+        </p>
+        <p>Spelare 2 använder handkontroll. Pausa med Esc eller Start.</p>
+        <form method="dialog"><button>Stäng</button></form>
+      </dialog>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

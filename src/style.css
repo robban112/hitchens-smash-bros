@@ -1,0 +1,251 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #100e21;
+  color: white;
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  font: 700 16px system-ui;
+}
+main {
+  width: min(100vw, 177.77vh);
+  aspect-ratio: 16/9;
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+}
+canvas,
+section {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+canvas {
+  pointer-events: none;
+}
+header {
+  position: absolute;
+  top: 3%;
+  left: 3%;
+  right: 3%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+  pointer-events: none;
+}
+header button {
+  pointer-events: auto;
+}
+b,
+h1,
+h2,
+.hero span,
+strong,
+#start {
+  font-family: Impact, "Arial Black", sans-serif;
+  font-weight: 1000;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.03em;
+}
+b {
+  font-size: 1.75cqw;
+  text-shadow: 0 0.2cqw #261630;
+}
+em,
+small {
+  color: #ffd565;
+}
+button,
+select {
+  cursor: pointer;
+  color: white;
+  background: #211c3c;
+  border: 1px solid #ffffff50;
+  border-radius: 0.7cqw;
+  font: bold 1.12cqw system-ui;
+  padding: 0.65cqw 1.2cqw;
+}
+button:hover,
+select:hover {
+  filter: brightness(1.24);
+  border-color: white;
+}
+button:active {
+  scale: 0.98;
+}
+.top {
+  text-align: center;
+  position: absolute;
+  width: 100%;
+  top: 7%;
+}
+small {
+  font-size: 1cqw;
+  letter-spacing: 0.28em;
+}
+h1 {
+  font-size: 5.2cqw;
+  line-height: 1;
+  margin: 0.6cqw 0;
+  text-shadow:
+    0 0.35cqw #28183d,
+    0 0.6cqw 1cqw #38144291;
+}
+.hero {
+  position: absolute;
+  bottom: 22%;
+  width: 26%;
+  background: #15142eed;
+  border: 0.22cqw solid var(--t);
+  box-shadow: 0 0.4cqw #120f24;
+  transform: translateX(-50%) skew(-6deg);
+  padding: 0.55cqw;
+}
+.hero span {
+  display: block;
+  font-size: 3.1cqw;
+  line-height: 1.18;
+}
+.hero i {
+  font: 600 1.07cqw system-ui;
+  color: var(--t);
+}
+.hero.on {
+  outline: 0.21cqw solid white;
+  outline-offset: 0.25cqw;
+  background: linear-gradient(115deg, var(--fill), #211937);
+}
+.hero.on:before {
+  content: "✓  DIN HJÄLTE";
+  position: absolute;
+  top: -1.85cqw;
+  left: 1.2cqw;
+  background: var(--t);
+  color: #110f23;
+  font: bold 0.85cqw system-ui;
+  letter-spacing: 0.09em;
+  padding: 0.35cqw 0.8cqw;
+  border-radius: 0.35cqw;
+}
+.blue {
+  left: 26%;
+  --t: #57e4ff;
+  --fill: #1351ac;
+}
+.red {
+  left: 74%;
+  --t: #ff8863;
+  --fill: #a42e38;
+}
+strong {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  font-size: 6.4cqw;
+  color: #ffdc60;
+  -webkit-text-stroke: 0.25cqw #35172d;
+  text-shadow: 0 0.45cqw #48172a;
+}
+footer {
+  position: absolute;
+  inset: auto 0 0;
+  height: 17%;
+  display: flex;
+  gap: 3cqw;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(0deg, #100e24 40%, #181331ee);
+  border-top: 1px solid #ffffff21;
+}
+label {
+  width: 12cqw;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.81cqw;
+  color: #d0c7ec;
+}
+select {
+  display: block;
+  width: 100%;
+  margin-top: 0.35cqw;
+}
+#start,
+#resume,
+form button {
+  background: #ffcf45;
+  color: #311629;
+  border: 2px solid #ffeb89;
+  box-shadow: 0 0.4cqw #c56928;
+}
+#start {
+  font-size: 2cqw;
+  width: 24cqw;
+  padding: 1cqw;
+}
+#overlay {
+  background: #0d0a23aa;
+  z-index: 3;
+  place-items: center;
+}
+#overlay:not([hidden]) {
+  display: grid;
+}
+.box,
+dialog {
+  padding: 2cqw 3cqw;
+  background: #191632;
+  color: white;
+  border: 2px solid #60538a;
+  border-radius: 1.1cqw;
+  text-align: center;
+}
+h2 {
+  font-size: 2.6cqw;
+  margin: 0 0 1cqw;
+}
+.box button {
+  margin: 0.4cqw;
+}
+dialog {
+  max-width: 49cqw;
+  font-size: 1cqw;
+  max-height: 92vh;
+}
+dialog::backdrop {
+  background: #100d29cc;
+}
+table {
+  width: 100%;
+  text-align: left;
+}
+td,
+th {
+  padding: 0.25cqw;
+  border-bottom: 1px solid #ffffff20;
+}
+th {
+  color: #ffd565;
+}
+p {
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+}
+main:has(#menu[hidden]) header b {
+  visibility: hidden;
+}
+h1,
+b,
+.hero span,
+#start,
+strong {
+  font-weight: 400;
+  letter-spacing: 0.015em;
+}
