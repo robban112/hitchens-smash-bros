@@ -1,10 +1,19 @@
 # Hitchens Smash Bros
 
-An original Swedish-language platform fighter. This first playtest features Bobban and Phille (Philip) in a six-level colosseum.
+An original Swedish-language platform fighter. This first playtest features Bobban, Phille (Philip), Bobbo and Thiccel in a six-level colosseum.
 
 ## Play
 
 Select a fighter, starting lives and a bot difficulty. For local two-player play, choose **Spelare 2** and connect a controller for the second player. Solo players can use either input.
+
+### Online teams
+
+1. Open **Spela online**, choose **2 mot 2** or **3 mot 3**, then **Skapa rum**.
+2. The creator is B1. Set each open blue or red seat to **Spelare** for a friend or **Dator** for a bot. Choose each bot's hero and difficulty. You can also play with bots in all other seats.
+3. Send each friend the unique **Kopiera länk** invitation beside their seat. Each link admits one player and expires after five minutes. Guests select **Anslut**, choose their hero and press **Redo**.
+4. The creator presses **Starta match**. Each fighter has individual lives. Friendly fire is off. The last team with survivors wins.
+
+Run `node tests/teams.mjs http://localhost:5173/` for mixed teams. Add `--full` for six human seats, team results and a rematch.
 
 ### Online duel
 
