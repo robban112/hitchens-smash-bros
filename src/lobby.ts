@@ -7,6 +7,7 @@ const btn = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const field = (id: string) => document.getElementById(id) as HTMLSelectElement;
 const panel = document.getElementById("lobby") as HTMLDivElement;
 const code = document.getElementById("code") as HTMLInputElement;
+const map = field("map");
 const count = field("count"),
   ready = btn("ready"),
   status = btn("status");
@@ -34,9 +35,7 @@ export function lobby(
         ? "Lämna rum"
         : "Spela lokalt"
       : "Spela online";
-    document.querySelector(".top small")!.textContent = open
-      ? "KOLOSSEUM  /  ONLINE"
-      : "KOLOSSEUM  /  DUELL";
+    map.disabled = !!room && !room.host;
     btn("teamPanel").hidden = !open || !room;
     pick.disabled = false;
     abilities = false;
@@ -266,7 +265,7 @@ export function lobby(
         ? "Ångra redo"
         : "Redo";
     pick.disabled = locked || waitingForHost;
-    count.disabled = formatControl.disabled = !host;
+    map.disabled = count.disabled = formatControl.disabled = !host;
     formatControl.value = seats.length === 3 ? "ffa" : String(seats.length / 2);
     for (const option of formatControl.options)
       option.disabled =
@@ -320,7 +319,14 @@ export function lobby(
   function sendState(i: number, type = "state") {
     room!.links
       .get(i)
-      ?.send({ type, seats, index: i, lives: +count.value, revision });
+      ?.send({
+        type,
+        seats,
+        index: i,
+        lives: +count.value,
+        farm: map.value === "farm",
+        revision,
+      });
   }
   function sync() {
     if (!room || active) return;
@@ -385,6 +391,7 @@ export function lobby(
       room.local = m.index;
       seats = m.seats;
       count.value = String(m.lives);
+      map.value = m.farm === true ? "farm" : "arena";
       if (m.type === "start") {
         pick.selectedIndex = seats[m.index].hero;
         begin();
@@ -552,6 +559,10 @@ export function lobby(
     } else if (!room) leave();
   }
   count.onchange = changed;
+  map.onchange = () => {
+    map.blur();
+    changed();
+  };
   ready.onclick = () => {
     resumeSound();
     if (room?.host) begin();

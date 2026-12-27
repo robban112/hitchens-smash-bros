@@ -35,6 +35,7 @@ try {
   const code = await a.innerText("#roomCode");
   assert.match(code, /^[A-F0-9]{12}$/);
   await a.selectOption("#count", "1");
+  await a.selectOption("#map", "farm");
   b = await open(url + "#rum=" + code);
   await b.click("#join");
   await b.waitForSelector("#ready:enabled");
@@ -44,6 +45,8 @@ try {
   await b.click("#ready");
   await a.waitForSelector("#ready:enabled");
   assert.equal(await b.inputValue("#count"), "1");
+  assert.equal(await b.inputValue("#map"), "farm");
+  assert.ok(await b.isDisabled("#map"));
   assert.match(await a.innerText("#peer"), /Phille/);
   assert.equal(await b.locator("#roster button:disabled").count(), 8);
   await a.screenshot({ path: "test-results/lobby.png" });

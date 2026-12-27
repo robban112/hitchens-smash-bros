@@ -16,16 +16,10 @@ import { Bursts, spell, spiritField } from "./effects";
 import "./style.css";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import {
-  arc,
-  Game,
-  defaultOpponent,
-  fighter,
-  floors,
-  type Fighter,
-} from "./game";
+import { arc, Game, defaultOpponent, fighter, type Fighter } from "./game";
 import { drawDrop, drawBarrel, icons, showGuide } from "./pickups";
 import { animateLight, animateSpring } from "./weapon";
+import { drawFarm } from "./farm";
 import { arena, fx as c, bg, rect, text, oval, platform } from "./arena";
 const el = (s: string) => document.getElementById(s)!;
 const dialog = document.querySelector("dialog")!;
@@ -179,10 +173,12 @@ training.bind(
     jumpPresses = lightPresses = 0;
   },
 );
+const map = el("map") as HTMLSelectElement;
 function play() {
   if (start.disabled) return;
   startSound();
   game = new Game(chosen, +stocks.value, event, mode.selectedIndex);
+  game.farm = map.value === "farm";
   if (opponent.value !== "")
     game.fighters[1] = fighter(+opponent.value, 1, +stocks.value);
   game.practice = mode.selectedIndex === 5 && !online.room;
@@ -363,6 +359,9 @@ function pad(index: number) {
   return k;
 }
 arena();
+const meadow = new Image();
+meadow.src = "/solkvarnen.jpg";
+let showingFarm = false;
 const renderer = new T.WebGLRenderer({
   canvas: el("models"),
   alpha: true,
@@ -526,6 +525,7 @@ const online = lobby(
     play();
     training.show(false);
     game = new Game(seats[0].hero, lives, event, 1);
+    game.farm = map.value === "farm";
     game.setup(seats);
     duel = new Duel(game, online.room!, event);
     el("help").textContent = "Meny";
@@ -542,6 +542,15 @@ start.textContent = "Starta duell  ›";
 function draw() {
   for (const root of roots) root.visible = false;
   c.clearRect(0, 0, 1600, 900);
+  const farm =
+    (state === "menu" ? map.value === "farm" : game.farm) &&
+    meadow.naturalWidth > 0;
+  if (farm !== showingFarm) {
+    showingFarm = farm;
+    if (farm) bg.drawImage(meadow, 0, 0, 1600, 900);
+    else arena();
+  }
+  bg.canvas.style.filter = farm && state === "menu" ? "brightness(.63)" : "";
   if (state === "menu") {
     const compact = portraitsReady;
     for (let i = 0; i < heroes.length; i++) {
@@ -565,13 +574,14 @@ function draw() {
       team = game.fighters.length > 2;
     const xs = live.map((f) => f.x),
       ys = live.map((f) => f.y);
+    const floors = game.platforms;
     const inner = floors[0][1] / 2 - 100;
     // Keep pickups clear of the health panels even on the highest platforms.
     const [itemX = a.x, itemY = a.y] = game.drop;
     const left = Math.min(...xs, inner, itemX),
       right = Math.max(...xs, -inner, itemX);
-    const bottom = Math.min(...ys, itemY),
-      top = Math.max(...ys, 0, itemY);
+    const bottom = Math.min(...ys, itemY, game.farm ? 0 : Infinity),
+      top = Math.max(...ys, game.farm ? 325 : 0, itemY);
     let zoom = Math.min(
       1.65,
       1330 / (right - left + 375),
@@ -587,7 +597,8 @@ function draw() {
     c.save();
     c.translate(X(0), Y(0));
     c.scale(zoom, zoom);
-    floors.forEach(([x, w, y], i) => platform(c, x, -y, w, !i));
+    if (game.farm) drawFarm(c, floors, game.tick);
+    else floors.forEach(([x, w, y], i) => platform(c, x, -y, w, !i));
     c.restore();
     for (const f of live)
       if (f.hero === 7) spiritField(f, X, Y, zoom, game.tick);

@@ -813,3 +813,33 @@ main:has(#overlay:not([hidden])) #training {
   content: "✓ MOTSTÅNDARE";
   background: #ff977c;
 }
+
+#stage .top:has(.mapChoice) {
+  top: 8%;
+}
+#stage .mapChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65cqw;
+  color: #ffdd75;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 1cqw;
+  background: #19112cec;
+  padding: 0 0 0 0.85cqw;
+  border-radius: 0.5cqw;
+}
+#map {
+  font-size: 1.05cqw;
+  font-weight: 800;
+  padding: 0.26cqw 0.65cqw;
+  width: auto;
+  color: white;
+  background: #39284e;
+  border: 1px solid #ffc852;
+  border-radius: 0.5cqw;
+}
+#map:disabled {
+  opacity: 1;
+}
