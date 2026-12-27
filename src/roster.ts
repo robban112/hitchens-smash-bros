@@ -36,10 +36,16 @@ const champions = [
     role: "Skurk",
     style: "Lönnmördare · Gör 20 % mer skada bakifrån.",
     moves: [
+      ["J × 4", "Dolkserie", "Låg stöt, uppåthugg, stöt och snurr."],
       [
-        "J × 4",
-        "Dolkserie",
-        "Hugg, omvänt hugg, stöt och en snurr som slungar iväg fienden.",
+        "J + K",
+        "Dolkvolt",
+        "Tryck samtidigt för att volta framåt med båda dolkarna.",
+      ],
+      [
+        "J J →J",
+        "Flygspark",
+        "Håll framåt vid tredje trycket på J för en flygande dubbelspark.",
       ],
       ["L", "Krysshugg", "Dra bak båda dolkarna och skär ett kryss."],
       ["K", "Kastknivar", "Kasta tre knivar i en solfjäder."],
