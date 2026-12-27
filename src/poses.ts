@@ -1,5 +1,12 @@
 import type { Object3D } from "three";
-import { arc, arcAngle, heavyMove, lightMoves, type Fighter } from "./game";
+import {
+  comboMove,
+  arc,
+  arcAngle,
+  heavyMove,
+  lightMoves,
+  type Fighter,
+} from "./game";
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
 
@@ -64,7 +71,7 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
       knees.forEach(
         (n, i) => (n.rotation.z = (i ? 1 : -1) * (0.5 * bend + walk * 0.45)),
       );
-      if (f.reflect && name === "hitchen") {
+      if (f.reflect && name === "hitchen" && f.action !== "aegis") {
         back.position.x += 1.13;
         back.position.z += 0.58;
         back.rotation.z = 0.05;
@@ -108,6 +115,129 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
         return;
       }
       const m = f.action;
+      const signature = comboMove(m);
+      if (signature && f.hero) {
+        const age = signature.duration - f.anim,
+          load = smooth((age + 1) / signature.wind),
+          strike = smooth((age - signature.wind + 4) / 6),
+          fade = smooth(
+            f.anim / (signature.duration - signature.wind - signature.active),
+          ),
+          swing = (from: number, to: number) =>
+            load * fade * (from + (to - from) * strike);
+        const pose = (lean: number, front: number, rear: number, angle = 0) => {
+          spine.rotation.z = lean;
+          head.rotation.z = -lean * 0.5;
+          arm.rotation.z = front;
+          back.rotation.z = rear;
+          if (blade) blade.rotation.z = angle - front - lean;
+        };
+        const reach = fade * strike;
+        switch (m) {
+          case "quake":
+            pose(
+              swing(0.45, -0.76),
+              swing(3.2, 0.83),
+              swing(2.6, 0.6),
+              swing(0.5, -2.36),
+            );
+            spine.position.y -= reach * 0.36;
+            break;
+          case "keg":
+            pose(
+              swing(-0.6, 0.26),
+              swing(0.3, -1.3),
+              swing(1.7, -0.9),
+              -0.6 * fade,
+            );
+            spine.position.x += reach * 0.62;
+            break;
+          case "rift":
+            pose(0.26 * load * fade, swing(1, 2.7), swing(1, -2.4));
+            spine.rotation.y = 1.2 * reach;
+            break;
+          case "prism":
+            pose(
+              swing(0.42, -0.34),
+              swing(2.8, 1.9),
+              swing(0.7, 1.7),
+              swing(0.2, -1.55),
+            );
+            break;
+          case "rake":
+            pose(swing(-0.92, -0.52), swing(3.4, 0.75), swing(0.1, 2.3));
+            spine.rotation.y = swing(-0.9, 0.8);
+            break;
+          case "fang":
+            pose(swing(-0.32, -1.38), swing(0.4, 2.86), swing(0.4, 2.65));
+            if (jaw)
+              jaw.rotation.z = -0.66 * Math.sin((Math.PI * load) / 2) * fade;
+            break;
+          case "aegis":
+            pose(swing(0.3, -0.48), swing(1, -1), 0.3 * reach);
+            back.position.x += 1.38 * reach;
+            back.position.z += 0.77 * reach;
+            break;
+          case "verdict":
+            pose(
+              swing(-0.7, 0.3),
+              swing(0.2, 2.54),
+              swing(0.7, -0.7),
+              swing(-2.2, -0.4),
+            );
+            break;
+          case "fizz":
+            pose(
+              swing(-0.25, 0.25),
+              swing(1.4, 2.8),
+              swing(1.1, 2.6),
+              0.5 * Math.sin(age * 1.6) * fade,
+            );
+            break;
+          case "cork":
+            pose(
+              swing(-0.18, 0.52),
+              swing(0.6, 1.14),
+              swing(1.5, -1.4),
+              -1.54 * load * fade,
+            );
+            break;
+          case "reap":
+            pose(-0.22 * reach, 1.8 * load * fade, -1.3 * reach, -1.6 * reach);
+            spine.rotation.y = Math.PI * 2 * smooth((age - 5) / 18);
+            break;
+          case "glacier":
+            pose(
+              swing(0.15, -0.7),
+              swing(2.8, 1.3),
+              swing(2.4, 1.1),
+              -Math.PI * load * fade,
+            );
+            break;
+          case "roots":
+            pose(swing(0.2, -0.56), 1.2 * load * fade, 0.7 * reach);
+            spine.position.y -= 0.53 * reach;
+            knees[0].rotation.z = 1.3 * reach;
+            break;
+          case "thunder":
+            pose(
+              swing(0.36, -0.16),
+              2.95 * load * fade,
+              swing(0.3, 1.8),
+              -0.4 * reach,
+            );
+            break;
+          case "gale":
+            pose(0.12 * reach, swing(2.7, -1), swing(-2.7, 1));
+            spine.rotation.y = 1.5 * reach;
+            break;
+          case "talon":
+            pose(swing(-0.45, 0.64), -2 * reach, 2.5 * reach);
+            knees.forEach((k) => (k.rotation.z = 1.7 * reach));
+            break;
+        }
+        return;
+      }
       const stroke = arc(f);
       if (stroke) {
         const age = stroke.frames + stroke.rest - f.anim;

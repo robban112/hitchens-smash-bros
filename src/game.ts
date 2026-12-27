@@ -285,30 +285,81 @@ function contact(
   }
   return false;
 }
-export const springMoves = {
-  wheel: {
-    wind: 6,
-    active: 16,
-    duration: 34,
-    reach: 92,
-    damage: 14,
-    power: 12,
-  },
-  dropkick: {
-    wind: 6,
-    active: 9,
-    duration: 32,
-    reach: 94,
-    damage: 17,
-    power: 16,
-  },
-};
-export function springMove(move: string) {
-  return move === "wheel" || move === "dropkick"
-    ? springMoves[move]
-    : undefined;
+// Startup, contact and recovery use the same timeline on host and renderer.
+function combo(
+  id: string,
+  wind: number,
+  active: number,
+  duration: number,
+  reach: number,
+  height: number,
+  damage: number,
+  power: number,
+  angle: number,
+  travel = 0,
+  lift = 0,
+  radial = false,
+) {
+  return {
+    id,
+    wind,
+    active,
+    duration,
+    reach,
+    height,
+    damage,
+    power,
+    angle,
+    travel,
+    lift,
+    radial,
+  };
+}
+export const comboPairs = [
+  [
+    combo("wheel", 6, 16, 34, 92, 92, 14, 12, 61, 6, 7, true),
+    combo("dropkick", 6, 9, 32, 94, 68, 17, 16, 19, 9, 5),
+  ],
+  [
+    combo("quake", 15, 6, 46, 171, 58, 21, 15, 76),
+    combo("keg", 10, 10, 42, 106, 81, 22, 19, 27, 8),
+  ],
+  [
+    combo("rift", 11, 6, 39, 164, 164, 10, 6, 76, 0, 0, true),
+    combo("prism", 8, 5, 37, 266, 47, 16, 15, 15),
+  ],
+  [
+    combo("rake", 5, 6, 26, 118, 71, 13, 9, 69, -2),
+    combo("fang", 5, 8, 30, 96, 72, 16, 14, 26, 10, 4),
+  ],
+  [
+    combo("aegis", 10, 7, 43, 122, 98, 13, 12, 39),
+    combo("verdict", 12, 5, 46, 156, 135, 21, 18, 79),
+  ],
+  [
+    combo("fizz", 8, 10, 34, 133, 144, 11, 10, 83),
+    combo("cork", 6, 5, 29, 227, 49, 15, 14, 13),
+  ],
+  [
+    combo("reap", 13, 7, 44, 149, 149, 15, 11, 51, 0, 0, true),
+    combo("glacier", 11, 9, 44, 194, 88, 20, 17, 55),
+  ],
+  [
+    combo("roots", 10, 7, 39, 156, 58, 12, 5, 87),
+    combo("thunder", 9, 6, 39, 166, 108, 17, 15, 45),
+  ],
+  [
+    combo("gale", 7, 8, 33, 151, 151, 10, 12, 77, 0, 4, true),
+    combo("talon", 6, 10, 32, 105, 79, 14, 14, 33, 7, 6),
+  ],
+] as const;
+const combos = new Map(comboPairs.flat().map((move) => [move.id, move]));
+export function comboMove(move: string) {
+  return combos.get(move);
 }
 function launchAngle(f: Fighter, grab: boolean, source: string) {
+  const combo = comboMove(f.move);
+  if (combo && source === "strike") return combo.angle;
   if (f.hero === 0 && f.move === "hit" && f.lightIndex < 2)
     return f.lightIndex === 0 ? 10 : 68;
   if (grab) return f.prev.has("up") ? 78 : 29;
@@ -318,8 +369,6 @@ function launchAngle(f: Fighter, grab: boolean, source: string) {
     (
       {
         heavy: [24, 44, 66, 33, 69, 34, 41, 57, 6][f.owl ? 8 : f.hero],
-        wheel: 61,
-        dropkick: 19,
         dash: 21,
         rise: 79,
         pounce: 53,
@@ -605,11 +654,23 @@ export class Game {
       linker ? minimum : Math.max(launch, minimum - 8 * (o.chain - 1)),
     );
     o.launch = launch;
+    if (source === "strike") {
+      if (f.move === "rift") {
+        o.vx = (f.x - o.x) * 0.075;
+        o.vy = 5;
+      }
+      if (f.move === "roots") {
+        o.vx = 0;
+        o.vy = 1;
+        o.stun = o.stunLength = Math.max(o.stun, 29);
+      }
+      if (f.move === "reap") f.damage = Math.max(0, f.damage - 5);
+    }
     if (source === "strike" && f.move === "heavy" && !light) {
       f.impact = o.impact = f.big ? 6 : 4;
     }
-    if (springMove(f.move) && source === "strike")
-      f.impact = o.impact = f.move === "dropkick" ? 6 : 3;
+    if (comboMove(f.move) && source === "strike")
+      f.impact = o.impact = comboMove(f.move)!.power >= 15 ? 6 : 3;
     o.ground = -1;
     this.emit(o, "+" + Math.round(dmg) + "%");
     this.sound(f, power >= 12 ? "smash" : "hit");
@@ -694,32 +755,37 @@ export class Game {
       const lightPress =
         tap("hit") || held("hitPress") || (f.stun === 1 && held("hit"));
       // Resolve the chord in either order before the first attack connects.
-      const rogue = f.hero === 0 && !f.stun && !f.charge && !held("shield");
-      const wheel =
-        rogue &&
-        !f.leapt &&
+      const [chord, finisher] = comboPairs[f.owl ? 8 : f.hero];
+      const canCombo = !f.stun && !f.charge && !held("shield");
+      const chordPressed =
+        canCombo &&
+        (!chord.lift || !f.leapt) &&
         ((tap("special") && (lightPress || (f.move === "hit" && f.wind > 0))) ||
           (lightPress && f.move === "special" && f.wind > 0));
-      const kick =
-        rogue &&
+      const finishPressed =
+        canCombo &&
         f.ground >= 0 &&
         dx === f.dir &&
         !held("up") &&
         !held("down") &&
-        f.lightWindow > 0 &&
+        (f.lightWindow > 0 ||
+          (f.move === "hit" && f.lightIndex === 2 && f.wind > 0)) &&
         ((lightPress && f.lightIndex === 1) ||
-          (f.lightIndex === 2 && f.wind > 0 && tap(dx > 0 ? "right" : "left")));
+          (f.lightIndex === 2 &&
+            f.move === "hit" &&
+            f.wind > 0 &&
+            tap(dx > 0 ? "right" : "left")));
       if (
-        ((wheel && (f.move === "hit" || f.move === "special")) ||
-          (kick && f.lightIndex === 2)) &&
+        ((chordPressed && (f.move === "hit" || f.move === "special")) ||
+          (finishPressed && f.lightIndex === 2)) &&
         f.wind
       ) {
         f.wind = f.cd = f.anim = 0;
       }
-      const command = wheel
-        ? "wheel"
-        : kick
-          ? "dropkick"
+      const command = chordPressed
+        ? chord.id
+        : finishPressed
+          ? finisher.id
           : ["dodge", "grab", "special", "heavy", "ult", "use"].find((key) =>
               tap(key),
             ) || (lightPress ? "hit" : "");
@@ -730,7 +796,7 @@ export class Game {
         f.vertical = +held("up") - +held("down");
         f.buffer = 6;
         if (
-          command === "dropkick" ||
+          command === finisher.id ||
           (command === "hit" && f.lightWindow && !dx && !f.vertical)
         )
           f.buffer = Math.max(6, f.cd + 1);
@@ -789,9 +855,7 @@ export class Game {
       f.meter = Math.min(100, f.meter + 1 / 120);
       let free =
         !(
-          (f.action === "heavy" ||
-            f.action === "car" ||
-            springMove(f.action)) &&
+          (f.action === "heavy" || f.action === "car" || comboMove(f.action)) &&
           f.anim
         ) &&
         !f.stun &&
@@ -845,7 +909,7 @@ export class Game {
             (shift && f.vertical < 0));
         const branch =
           chain &&
-          (springMove(f.command) ||
+          (comboMove(f.command) ||
             (f.command === "hit" && (f.vertical || f.aim)));
         if (
           f.confirm &&
@@ -933,7 +997,7 @@ export class Game {
             } else if (cmd === "grab") move = "grab";
             else if (cmd === "special")
               move = up ? "rise" : down ? "down" : side ? "dash" : "special";
-            else if (springMove(cmd)) move = cmd;
+            else if (comboMove(cmd)) move = cmd;
             else if (cmd === "heavy") move = "heavy";
             else if (cmd === "hit")
               move = aerial
@@ -1009,10 +1073,11 @@ export class Game {
                   f.anim = 24;
                   f.cd = 38;
                 }
-                const spring = springMove(move);
-                if (spring) {
-                  f.wind = spring.wind;
-                  f.cd = f.anim = spring.duration;
+                const comboSpec = comboMove(move);
+                if (comboSpec) {
+                  if (move === "aegis") f.reflect = 12;
+                  f.wind = comboSpec.wind;
+                  f.cd = f.anim = comboSpec.duration;
                   f.vx = f.flip = f.hopWindow = f.jumpBuffer = 0;
                   f.fast = false;
                 }
@@ -1169,7 +1234,7 @@ export class Game {
         if (
           !f.roll &&
           !f.carry &&
-          !(f.anim && springMove(f.move)) &&
+          !(f.anim && comboMove(f.move)) &&
           !(f.move === "car" && f.anim) &&
           (f.move !== "dash" || !f.anim) &&
           !(f.wind && ["pounce", "dive", "heavy"].includes(f.move))
@@ -1214,19 +1279,21 @@ export class Game {
             f.y >= o.y))
       )
         f.wind = 1;
-      const spring = springMove(f.move);
-      if (spring && !f.stun && f.anim) {
+      const comboSpec = comboMove(f.move);
+      if (comboSpec && !f.stun && f.anim) {
         if (f.wind === 3) {
-          f.vy = f.move === "wheel" ? 7 : 5;
-          f.vx = f.dir * (f.move === "wheel" ? 6 : 9);
-          f.ground = -1;
-          f.leapt = true;
+          f.vx = f.dir * comboSpec.travel;
+          if (comboSpec.lift) {
+            f.vy = comboSpec.lift;
+            f.ground = -1;
+            f.leapt = true;
+          }
         } else if (!f.wind && !f.active) f.vx *= 0.78;
       }
       const first = !f.stun && f.wind > 0 && !--f.wind;
       if (first) {
         f.active =
-          spring?.active ??
+          comboSpec?.active ??
           arc(f)?.frames ??
           (f.move === "heavy"
             ? 5
@@ -1416,14 +1483,18 @@ export class Game {
             if (Math.hypot(dist, o.y - f.y) < 165) this.hit(f, o, 14, 10);
             continue;
           }
-          if (spring) {
-            const touches =
-              m === "wheel"
-                ? Math.hypot(dist, o.y - f.y) < spring.reach
-                : dist * f.dir >= -8 &&
-                  dist * f.dir < spring.reach &&
-                  Math.abs(o.y - f.y) < 68;
-            if (touches) this.hit(f, o, spring.damage, spring.power);
+          if (comboSpec) {
+            const touches = comboSpec.radial
+              ? Math.hypot(dist, o.y - f.y) < comboSpec.reach
+              : dist * f.dir >= -8 &&
+                dist * f.dir < comboSpec.reach &&
+                Math.abs(o.y - f.y) < comboSpec.height;
+            const echo =
+              m === "thunder" &&
+              f.totem &&
+              Math.hypot(o.x - f.totemX, o.y - f.totemY) < 108;
+            if (touches || echo)
+              this.hit(f, o, comboSpec.damage, comboSpec.power);
             continue;
           }
           if (m === "pounce" || m === "dive") {

@@ -1,4 +1,4 @@
-import { heavyMove } from "../src/game.ts";
+import { heavyMove, comboPairs, lightMoves } from "../src/game.ts";
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -6,7 +6,10 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-swiftshader"],
 });
 try {
-  for (const [i, id] of ["rogue", "tank", "mage", "cat", "owl"].entries()) {
+  for (const [i, id] of (process.argv.includes("--all")
+    ? ["rogue", "tank", "mage", "cat", "pal", "bar", "death", "shaman", "owl"]
+    : ["rogue", "tank", "mage", "cat", "owl"]
+  ).entries()) {
     const big = i === 1;
     const page = await browser.newPage({
       viewport: { width: 1056, height: 594 },
@@ -44,6 +47,26 @@ try {
     if (id === "owl") {
       await press(["s", "k"], 3);
       await advance(12);
+    }
+    if (process.argv.includes("--all")) {
+      const [chord, finish] = comboPairs[i];
+      const capture = async (move) =>
+        page.screenshot({
+          path: "test-results/" + move.id + ".png",
+          clip: { x: 130, y: 125, width: 580, height: 350 },
+        });
+      for (const light of lightMoves(i === 8 ? 3 : i, i === 8).slice(0, 2)) {
+        await press(["j"], light.duration - 1);
+        await advance(1);
+      }
+      await press(["d", "j"], finish.wind + 4);
+      await capture(finish);
+      await advance(50);
+      await press(["j", "k"], chord.wind + 4);
+      await capture(chord);
+      assert.deepEqual(errors, []);
+      await page.close();
+      continue;
     }
     if (!i && process.argv.includes("--spring")) {
       const capture = async (name) =>

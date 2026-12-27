@@ -119,11 +119,37 @@ export function pauseSound(over: boolean) {
   sample("cheer", 0.86);
   sample("guard", 0.42, 1.08);
 }
+const signatures: Record<string, [Sample, number, Sample, number]> = {
+  quake: ["axe", 0.61, "blast", 0.67],
+  keg: ["brew", 0.91, "impact", 0.71],
+  rift: ["magic", 0.51, "guard", 0.74],
+  prism: ["magic", 1.82, "sword", 1.38],
+  rake: ["sword", 1.88, "sword", 1.45],
+  fang: ["axe", 1.38, "impact", 1.22],
+  aegis: ["guard", 0.85, "guard", 1.3],
+  verdict: ["axe", 0.95, "magic", 1.18],
+  fizz: ["brew", 1.64, "magic", 1.89],
+  cork: ["golf", 1.47, "brew", 1.12],
+  reap: ["sword", 0.56, "magic", 0.66],
+  glacier: ["guard", 1.58, "blast", 0.91],
+  roots: ["brew", 0.56, "axe", 0.86],
+  thunder: ["blast", 1.47, "blast", 0.55],
+  gale: ["sword", 0.81, "sword", 1.27],
+  talon: ["sword", 1.67, "guard", 1.82],
+};
 export function cue(f: Fighter, kind: string) {
   const p = f.x / 850,
     big = f.big,
     weapon = big ? "axe" : "sword",
     v = 0.97 + Math.random() * 0.06;
+  const sound = signatures[f.action];
+  if (sound && kind === "swing") {
+    sample(sound[0], 0.52, sound[1] * v, p);
+    sample(sound[2], 0.38, sound[3] * v, p, 0.082);
+    return;
+  }
+  if (sound && (kind === "hit" || kind === "smash"))
+    sample(sound[2], 0.36, sound[3] * 0.86, p, 0.035);
   switch (kind) {
     case "AH": {
       // A descending voiced cry through the three formants of an open vowel.

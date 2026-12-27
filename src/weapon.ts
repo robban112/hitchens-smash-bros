@@ -1,6 +1,6 @@
 import { Vector3, type Object3D } from "three";
 import { fx as c } from "./arena";
-import { lightMoves, springMove, type Fighter } from "./game";
+import { lightMoves, comboMove, type Fighter } from "./game";
 
 // Angles in radians for the windup, contact and follow-through.
 // Shoulder position and wrist rotation are independent so the cutting edge
@@ -136,8 +136,8 @@ export function animateSpring(
   get: (id: string) => Object3D,
   f: Fighter,
 ) {
-  const move = springMove(f.action);
-  if (!move || !f.anim) return;
+  const move = comboMove(f.action);
+  if (f.hero !== 0 || !move || !f.anim) return;
   const frame = move.duration - f.anim;
   const ease = (v: number) => clamp(v) ** 2 * (3 - 2 * clamp(v));
   const wind = ease(frame / 4),

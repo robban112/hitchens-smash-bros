@@ -3,7 +3,7 @@ import {
   arc,
   arcAngle,
   heavyMove,
-  springMove,
+  comboMove,
   lightMoves,
   bounds,
   type Fighter,
@@ -211,7 +211,12 @@ export function spell(
   c.lineCap = "round";
   c.shadowColor = color;
   c.shadowBlur = 10;
-  const spring = springMove(m);
+  const spring = comboMove(m);
+  if (spring && f.hero) {
+    signature(f, spring, tick);
+    c.restore();
+    return;
+  }
   if (spring) {
     const age = spring.duration - f.anim;
     const fade = Math.min(1, f.anim / 12, age / 5);
@@ -869,8 +874,11 @@ export function spiritField(
       c.arc(0, -82, 22, -Math.PI / 2, -Math.PI / 2 + (tau * f.totem) / 360);
       c.stroke();
     }
-    if (f.anim && (storm || f.action === "special")) {
-      const r = storm ? 285 : echo ? 145 : 205;
+    if (
+      f.anim &&
+      (storm || f.action === "special" || (echo && f.action === "thunder"))
+    ) {
+      const r = f.action === "thunder" ? 108 : storm ? 285 : echo ? 145 : 205;
       const charge = f.wind ? 1 - f.wind / (storm ? 23 : 9) : 1;
       c.globalAlpha = f.wind ? 0.35 + charge * 0.55 : Math.min(1, f.anim / 14);
       c.lineWidth = 3;
@@ -917,4 +925,310 @@ export function spiritField(
   }
   if (f.totem) pulse(f.totemX, f.totemY, true);
   pulse(f.x, f.y, false);
+}
+
+function signature(
+  f: Fighter,
+  move: NonNullable<ReturnType<typeof comboMove>>,
+  tick: number,
+) {
+  const m = move.id,
+    age = move.duration - f.anim,
+    charge = Math.min(1, (age + 1) / move.wind),
+    t = Math.max(0, Math.min(1, (age - move.wind + 2) / move.active)),
+    drift = Math.max(0, age - move.wind),
+    white = "#fffdef";
+  c.globalAlpha = Math.max(
+    0,
+    Math.min(1, (move.active + 9 - drift) / 10, charge * 1.6),
+  );
+  c.shadowBlur = 5;
+  c.lineJoin = "round";
+  function path(
+    fill: string,
+    edge: string,
+    width: number,
+    ...points: number[]
+  ) {
+    c.beginPath();
+    c.moveTo(points[0], points[1]);
+    for (let i = 2; i < points.length; i += 2)
+      c.lineTo(points[i], points[i + 1]);
+    if (fill) {
+      c.closePath();
+      c.fillStyle = fill;
+      c.fill();
+    }
+    if (edge) {
+      c.lineWidth = width;
+      c.strokeStyle = edge;
+      c.stroke();
+    }
+  }
+  c.translate(0, -42);
+  if (f.wind) {
+    c.scale(0.24 + 0.54 * charge, 0.32 + 0.44 * charge);
+  }
+  switch (m) {
+    case "quake":
+      ring(10, 12, 105, "#ff6c17", 16, -2.4, -1.7 + 2.02 * charge);
+      ring(10, 12, 111, white, 4, -2, -1.7 + 2.02 * charge);
+      if (!f.wind)
+        for (let i = 0; i < 7; i++) {
+          const x = 38 + i * 20,
+            h =
+              (26 + 35 * Math.sin(i * 1.54) ** 2) *
+              Math.min(1, t * 3) *
+              (1 - 0.018 * drift);
+          path("#9e3422", "#481e20", 4, x - 14, 42, x + 8, 42 - h, x + 15, 42);
+          shard(x + 8, 43 - h * 0.67, 1.94, h * 0.6, 5, "#ffbc27");
+          shard(x + drift, 30 - h - drift, 0.3 * i, 9, 5, "#ffd785");
+        }
+      break;
+    case "keg":
+      for (let i = 0; i < 11; i++) {
+        const y = -39 + i * 8,
+          x = 83 - y * y * 0.024;
+        shard(x - 14, y, 0, 66 + 30 * Math.cos(i * 4), 10, "#ed8400");
+        oval(c, x, y, 10 + 5 * Math.sin(i + tick * 0.5), 9, "#fff4b6");
+        oval(c, x - 4 - drift * 3, y * 1.35, 4, 4, white);
+      }
+      break;
+    case "rift":
+      for (let j = 0; j < 3; j++) {
+        const r = 156 - j * 30 - 32 * t,
+          a = tick * 0.052 * (j === 1 ? -1 : 1);
+        ring(0, 0, r, "#b463ff", 4);
+        const points = [];
+        for (let i = 0; i <= 6; i++) {
+          const b = a + (i * tau) / 6,
+            x = r * Math.cos(b),
+            y = r * Math.sin(b);
+          points.push(x, y);
+          shard(x, y, b, 14, 7, white);
+        }
+        path("", "#f3abff", 2, ...points);
+      }
+      break;
+    case "prism":
+      for (let i = -1; i <= 1; i++)
+        shard(
+          102,
+          i * 7,
+          Math.PI + i * 0.09,
+          f.wind ? 26 : 164,
+          9,
+          ["#5efcff", white, "#ff6aff"][i + 1],
+        );
+      path("#8751db", white, 3, 49, 0, 75, -40, 98, 0, 75, 40);
+      shard(75, 0, 1.57, 24, 8, "#aaffff");
+      break;
+    case "rake":
+      for (let i = -1; i <= 1; i++) {
+        c.save();
+        c.translate(i * 10, i * 17);
+        c.rotate(-0.43 + t * 0.66);
+        path(
+          "#76ffbd",
+          "#09172c",
+          4,
+          15,
+          -52,
+          83,
+          -25,
+          115,
+          3,
+          92,
+          31,
+          66,
+          42,
+          88,
+          3,
+          70,
+          -17,
+        );
+        shard(84, -9, 0.6, 43, 3, white);
+        c.restore();
+      }
+      break;
+    case "fang":
+      for (const d of [-1, 1])
+        for (let i = 0; i < 5; i++) {
+          const x = 32 + i * 16,
+            y = d * (54 - 13 * t - i * 3);
+          path(
+            white,
+            "#0abb86",
+            3,
+            x,
+            y,
+            x + 18,
+            y - d * 4,
+            x + 11,
+            y - d * (i === 3 ? 37 : 16),
+          );
+        }
+      break;
+    case "aegis":
+      c.translate(52 + 32 * t, 0);
+      path(
+        "#133170dd",
+        "#ffc143",
+        6,
+        -27,
+        -37,
+        0,
+        -52,
+        33,
+        -37,
+        29,
+        18,
+        0,
+        53,
+        -26,
+        18,
+      );
+      path("", "#ffefac", 8, 0, -35, 0, 30);
+      path("", white, 7, -19, -12, 19, -12);
+      break;
+    case "verdict":
+      for (let i = 0; i < 5; i++)
+        shard(
+          52 + i * 22,
+          18,
+          1.57,
+          65 + 64 * Math.sin(i * 0.78) * charge,
+          14,
+          i % 2 ? white : "#ffbd12",
+        );
+      for (let i = 0; i < 4; i++) {
+        const y = -30 - 2 * drift - 45 * Math.sin(i * 2);
+        shard(47 + i * 32, y, 0, 13, 4, white);
+        shard(47 + i * 32, y, 1.57, 20, 4, white);
+      }
+      break;
+    case "fizz":
+      for (let i = 0; i < 14; i++) {
+        const x = 32 + 83 * Math.sin(i * 4) ** 2,
+          y = 32 - ((i * 33 + drift * 4) % 156),
+          r = 5 + (i % 5) * 3;
+        oval(c, x, y, r, r, i % 2 ? "#ff519ccc" : "#39eedacc");
+        ring(x, y, r, white, 2);
+        oval(c, x - r * 0.3, y - r * 0.4, r * 0.25, r * 0.22, white);
+      }
+      break;
+    case "cork": {
+      const x = f.wind ? 68 : 165 + 55 * t;
+      for (let i = -1; i <= 1; i++)
+        shard(x - 28, i * 10, 0, x - 45, 6, i ? "#ff448b" : white);
+      c.translate(x, 0);
+      c.rotate(0.4 * t);
+      const pts = [];
+      for (let i = 0; i < 18; i++) {
+        const r = i % 2 ? 19 : 38;
+        pts.push(r * Math.cos((i * tau) / 18), r * Math.sin((i * tau) / 18));
+      }
+      path("#fff473", "#4e194d", 3, ...pts);
+      path("#cd824e", "#471630", 3, -16, -10, 14, -13, 14, 13, -16, 10);
+      break;
+    }
+    case "reap":
+      for (let i = 0; i < 3; i++) {
+        const a = tick * 0.16 + (i * tau) / 3;
+        for (let j = 0; j < 14; j++)
+          ring(
+            0,
+            0,
+            94 + j * 3,
+            j > 10 ? white : "#458eff",
+            j + 1,
+            a + j * 0.1,
+            a + j * 0.1 + 0.17,
+          );
+        const x = 108 * Math.cos(a),
+          y = 108 * Math.sin(a);
+        oval(c, x, y, 13, 16, "#b3ffff");
+        for (const d of [-1, 1]) oval(c, x + d * 5, y, 3, 5, "#091324");
+      }
+      break;
+    case "glacier":
+      for (let i = 0; i < 6; i++) {
+        const x = 32 + i * 27,
+          h = (57 + (i % 3) * 25) * Math.min(1, 3 * t + 0.22);
+        path("#2366bd", "#b6ffff", 3, x - 16, 40, x + 32, 40 - h, x + 18, 40);
+        path("#7aefff", "", 0, x, 38, x + 32, 40 - h, x + 18, 40);
+      }
+      break;
+    case "roots":
+      for (let i = 0; i < 4; i++) {
+        const x = 38 + i * 33,
+          h = (43 + 21 * (i % 2)) * charge * (0.48 + 0.52 * t);
+        for (const d of [-1, 1]) {
+          const line = [
+            x - 16,
+            42,
+            x + d * (12 + 4 * Math.sin(i + tick * 0.24)),
+            28,
+            x - d * 6,
+            42 - h * 0.7,
+            x + d * 9,
+            42 - h,
+          ];
+          path("", "#462526", 10, ...line);
+          path("", "#94d842", 4, ...line);
+          shard(x + d * 14, 27, d * 0.7, 15, 7, "#afff45");
+        }
+      }
+      break;
+    case "thunder":
+      for (let i = 0; i < 3; i++) {
+        const x = 49 + i * 45,
+          points = [x + 30, -151];
+        for (let j = 0; j < 9; j++)
+          points.push(
+            x + 16 * Math.sin(j * 4 + i + Math.floor(tick / 3)),
+            j * 19 - 118,
+          );
+        path("", "#00bdac", 11, ...points);
+        path("", white, 4, ...points);
+      }
+      break;
+    case "gale":
+    case "talon":
+      for (let i = 0; i < (m === "gale" ? 14 : 4); i++) {
+        c.save();
+        if (m === "gale") {
+          c.rotate((i * tau) / 14 + tick * 0.1);
+          c.translate(83 + t * 34 + (i % 2) * 13, 0);
+          c.rotate(0.48);
+        } else {
+          c.translate(62 + i * 7, -26 + i * 17);
+          c.rotate(-0.8 + t * 1.1);
+        }
+        path(
+          white,
+          "#d19532",
+          2,
+          -12,
+          -45,
+          10,
+          -16,
+          9,
+          17,
+          -6,
+          39,
+          0,
+          11,
+          -11,
+          19,
+          -7,
+          0,
+          -15,
+          6,
+        );
+        path("", "#ffc958", 2, -9, -35, 2, 3, -4, 30);
+        c.restore();
+      }
+      break;
+  }
 }

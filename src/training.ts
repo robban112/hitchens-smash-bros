@@ -4,7 +4,7 @@ import {
   arcAngle,
   lightMoves,
   heavyMove,
-  springMove,
+  comboMove,
   fighter,
   type Fighter,
 } from "./game";
@@ -121,11 +121,12 @@ export const training = {
       c.strokeStyle = "#ff5c74";
       c.fillStyle = "#ff365744";
       const a = arc(f);
-      const spring = springMove(f.action);
+      const spring = comboMove(f.action);
       if (spring) {
         c.beginPath();
-        if (f.action === "wheel") c.arc(0, -38, spring.reach, 0, Math.PI * 2);
-        else c.rect(-8, -106, spring.reach + 8, 136);
+        if (spring.radial) c.arc(0, -38, spring.reach, 0, Math.PI * 2);
+        else
+          c.rect(-8, -38 - spring.height, spring.reach + 8, spring.height * 2);
         c.fill();
         c.stroke();
       } else if (a) {
