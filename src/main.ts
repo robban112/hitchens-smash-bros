@@ -175,6 +175,8 @@ training.bind(
 );
 import { map, previewMaps, backdrop } from "./maps";
 import { showResults } from "./results";
+import { drawVolley } from "./effects";
+import { comboMove } from "./game";
 import { drawShip } from "./ship";
 function play() {
   if (start.disabled) return;
@@ -493,6 +495,26 @@ function model(name: string, original: T.Object3D, alternate: number) {
     }
     rig.pose(f, clock, walk);
     if (f) animateSpring(obj, get, f);
+    if (
+      f?.anim &&
+      f.aimed &&
+      f.finishPitch &&
+      a !== "volley" &&
+      a !== "breaker"
+    ) {
+      const move = comboMove(f.action);
+      if (move) {
+        const mix = Math.min(1, (move.duration - f.anim + 1) / 4, f.anim / 9);
+        const pitch = dir * f.finishPitch * mix;
+        const base = obj.rotation.z;
+        const turn = move.travel ? pitch : pitch * 0.28;
+        const pivot = scale * 1.14;
+        obj.position.x += pivot * (Math.sin(base + turn) - Math.sin(base));
+        obj.position.y += pivot * (Math.cos(base) - Math.cos(base + turn));
+        obj.rotation.z += turn;
+        if (!move.travel) get("Arm").rotation.z += f.finishPitch * mix * 0.72;
+      }
+    }
     if (f?.shiftFx)
       obj.scale.multiplyScalar(1 - 0.38 * Math.sin((f.shiftFx * Math.PI) / 12));
     obj.visible =
@@ -676,6 +698,13 @@ function draw() {
           bolt = s.kind === "bolt";
         c.save();
         c.translate(px, py);
+        if (s.kind === "volley") {
+          c.scale(zoom, zoom);
+          c.rotate(-Math.atan2(s.vy ?? 0, s.d * 15));
+          drawVolley(s.style ?? 0, game.tick);
+          c.restore();
+          continue;
+        }
         c.scale(zoom * s.d, zoom);
         if (s.kind === "knife") {
           c.fillStyle = "#aaeeff";

@@ -116,6 +116,25 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
       }
       const m = f.action;
       const signature = comboMove(m);
+      if (signature && (m === "volley" || m === "breaker")) {
+        const release = smooth((4 - f.wind) / 4),
+          fade = smooth(f.anim / 11);
+        const heavy = m === "breaker";
+        spine.rotation.z =
+          ((heavy ? 0.44 : 0.17) - release * (heavy ? 0.98 : 0.32)) * fade;
+        arm.rotation.z =
+          fade *
+            ((heavy ? 3.2 : 0.32) * (1 - release) +
+              release * (1.55 + f.finishPitch)) -
+          spine.rotation.z;
+        back.rotation.z = fade * (1.2 - release * 2.35);
+        if (blade)
+          blade.rotation.z =
+            fade * (f.finishPitch - 1.54) - arm.rotation.z - spine.rotation.z;
+        head.rotation.z = -spine.rotation.z + 0.32 * f.finishPitch * fade;
+        knees[0].rotation.z = 0.74 * fade;
+        return;
+      }
       if (signature && f.hero) {
         const age = signature.duration - f.anim,
           load = smooth((age + 1) / signature.wind),

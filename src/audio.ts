@@ -120,6 +120,8 @@ export function pauseSound(over: boolean) {
   sample("guard", 0.42, 1.08);
 }
 const signatures: Record<string, [Sample, number, Sample, number]> = {
+  volley: ["magic", 1.58, "sword", 1.93],
+  breaker: ["axe", 0.7, "blast", 0.79],
   quake: ["axe", 0.61, "blast", 0.67],
   keg: ["brew", 0.91, "impact", 0.71],
   rift: ["magic", 0.51, "guard", 0.74],

@@ -137,7 +137,13 @@ export function animateSpring(
   f: Fighter,
 ) {
   const move = comboMove(f.action);
-  if (f.hero !== 0 || !move || !f.anim) return;
+  if (
+    f.hero !== 0 ||
+    !move ||
+    !f.anim ||
+    !["wheel", "dropkick"].includes(f.action)
+  )
+    return;
   const frame = move.duration - f.anim;
   const ease = (v: number) => clamp(v) ** 2 * (3 - 2 * clamp(v));
   const wind = ease(frame / 4),

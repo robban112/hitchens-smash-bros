@@ -212,6 +212,55 @@ export function spell(
   c.shadowColor = color;
   c.shadowBlur = 10;
   const spring = comboMove(m);
+  if (spring && f.aimed) {
+    c.translate(0, -38);
+    c.rotate(-f.finishPitch);
+    c.translate(0, 38);
+    const paint = finishColors[f.owl ? 8 : f.hero];
+    c.shadowColor = paint;
+    if (f.wind) {
+      const size = m === "breaker" ? 96 : 68;
+      c.globalAlpha = 0.85;
+      shard(size, -38, 0, 29, 5, paint);
+      shard(size + 6, -38, 0, 17, 2, "white");
+      c.globalAlpha = 1;
+    }
+    if (m === "breaker" || m === "volley") {
+      c.translate(0, -38);
+      const u = Math.min(1, (spring.wind - f.wind + 1) / spring.wind);
+      c.globalAlpha = Math.min(1, f.anim / 13);
+      if (f.wind) {
+        for (let i = 0; i < 5; i++) {
+          const a = tick * 0.22 + (i * tau) / 5;
+          shard(
+            38 + Math.cos(a) * (58 - 43 * u),
+            Math.sin(a) * (58 - 43 * u),
+            a,
+            15,
+            4,
+            paint,
+          );
+        }
+        ring(38, 0, 6 + u * 12, "white", 3);
+      } else if (m === "breaker") {
+        const age = spring.duration - f.anim - spring.wind + 1;
+        c.globalAlpha = Math.max(0, 1 - age / 16);
+        for (let j = -3; j <= 3; j++)
+          shard(
+            97 + age * 2,
+            15 * j,
+            j * 0.19,
+            88,
+            9,
+            j % 2 ? paint : "#fff6bf",
+          );
+        ring(30, 0, 69 + age * 3, paint, 14, -0.91, 0.91);
+        ring(30, 0, 76 + age * 3, "white", 4, -0.79, 0.79);
+      } else if (f.anim > 15) ring(44, 0, (26 - f.anim) * 3 + 5, paint, 3);
+      c.restore();
+      return;
+    }
+  }
   if (spring && f.hero) {
     signature(f, spring, tick);
     c.restore();
@@ -1231,4 +1280,30 @@ function signature(
       }
       break;
   }
+}
+
+const finishColors = [
+  "#ffb339",
+  "#ff6239",
+  "#c278ff",
+  "#42ffba",
+  "#ffdb53",
+  "#ff67a6",
+  "#79cbff",
+  "#45f3ce",
+  "#ffe6ad",
+];
+export function drawVolley(style: number, tick: number) {
+  const paint = finishColors[style];
+  c.shadowColor = paint;
+  c.shadowBlur = 14;
+  for (let j = -1; j <= 1; j++)
+    shard(0, j * 6, 0, j ? 42 : 66, 5, j ? paint : "white");
+  c.rotate(tick * 0.29);
+  const arms = [3, 5, 4, 3, 4, 6, 6, 5, 3][style];
+  for (let j = 0; j < arms; j++) {
+    c.rotate(tau / arms);
+    shard(8, 0, Math.PI, 14, 6, paint);
+  }
+  oval(c, 0, 0, 9, 9, "#fff");
 }

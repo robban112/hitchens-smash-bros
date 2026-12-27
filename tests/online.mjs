@@ -57,6 +57,26 @@ try {
   await b.waitForSelector("#lobby", { state: "hidden" });
   await Promise.all([a, b].map((p) => p.waitForSelector("#countdown.go")));
   console.log("Direct connection, character and life settings OK");
+  await b.evaluate(() => {
+    const ctx = document.querySelector("#effects").getContext("2d");
+    const draw = ctx.ellipse.bind(ctx);
+    ctx.ellipse = (x, y, w, h, ...rest) => {
+      if (x === 0 && y === 0 && w === 9 && h === 9 && ctx.shadowBlur === 14)
+        document.body.dataset.volley = "yes";
+      draw(x, y, w, h, ...rest);
+    };
+  });
+  for (let i = 0; i < 2; i++) {
+    await a.keyboard.press("j", { delay: 70 });
+    await a.waitForTimeout(210);
+  }
+  await a.keyboard.down("d");
+  await a.keyboard.down("w");
+  await a.keyboard.press("k", { delay: 80 });
+  await a.keyboard.up("w");
+  await a.keyboard.up("d");
+  await b.waitForSelector("body[data-volley=yes]");
+  console.log("Guest rendered host's diagonal combo projectile");
   await a.evaluate(() => {
     const ctx = document.querySelector("#effects").getContext("2d");
     const draw = ctx.arc.bind(ctx);

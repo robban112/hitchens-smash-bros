@@ -45,6 +45,50 @@ try {
       await advance(n);
       for (const key of keys) await page.keyboard.up(key);
     };
+    if (process.argv.includes("--aim")) {
+      await advance(42);
+      const capture = async (name) =>
+        page.screenshot({
+          path: "test-results/aim-" + name + ".png",
+          clip: { x: 110, y: 90, width: 800, height: 355 },
+        });
+      for (const [key, frames] of [
+        ["k", 18],
+        ["l", 18],
+        ["j", 10],
+      ]) {
+        for (const light of lightMoves(0).slice(0, 2)) {
+          await press(["j"], 2);
+          await advance(light.duration - 2);
+        }
+        await press(["d", "w", key], frames);
+        await capture(key);
+        await advance(60);
+      }
+      await page.evaluate(() => {
+        window.gamepad = {
+          buttons: Array.from({ length: 16 }, () => ({ pressed: false })),
+          axes: [0, 0],
+        };
+        Object.defineProperty(navigator, "getGamepads", {
+          value: () => [window.gamepad],
+        });
+      });
+      for (const light of lightMoves(1).slice(0, 2)) {
+        await page.evaluate(() => (window.gamepad.buttons[2].pressed = true));
+        await advance(2);
+        await page.evaluate(() => (window.gamepad.buttons[2].pressed = false));
+        await advance(light.duration - 2);
+      }
+      await page.evaluate(() => {
+        window.gamepad.axes = [-0.71, -0.71];
+        window.gamepad.buttons[1].pressed = true;
+      });
+      await advance(19);
+      await capture("pad");
+      assert.deepEqual(errors, []);
+      break;
+    }
     if (id === "owl") {
       await press(["s", "k"], 3);
       await advance(12);

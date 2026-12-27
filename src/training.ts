@@ -122,7 +122,15 @@ export const training = {
       c.fillStyle = "#ff365744";
       const a = arc(f);
       const spring = comboMove(f.action);
-      if (spring) {
+      if (spring && f.action === "volley") {
+        c.translate(0, -38);
+        c.rotate(-f.finishPitch);
+        c.fillRect(0, -2, 525, 4);
+        c.strokeRect(0, -2, 525, 4);
+      } else if (spring) {
+        c.translate(0, -38);
+        c.rotate(-f.finishPitch);
+        c.translate(0, 38);
         c.beginPath();
         if (spring.radial) c.arc(0, -38, spring.reach, 0, Math.PI * 2);
         else
