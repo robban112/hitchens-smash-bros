@@ -1,4 +1,4 @@
-export const bounds = { side: 1100, bottom: -410, top: 1110 };
+export const bounds = { side: 1350, bottom: -560, top: 1300 };
 export const floors = [
   [0, 1100, 0],
   [-380, 210, 119],

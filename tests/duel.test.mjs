@@ -327,3 +327,39 @@ test("a delayed second jab links at high damage but leaves a gap at zero", () =>
     assert.equal(b.chain, damage ? 2 : 1);
   }
 });
+
+test("every champion can recover from beyond the former side and bottom limits", () => {
+  for (let hero = 0; hero < 8; hero++)
+    for (const side of [-1, 1]) {
+      const g = new Game(hero),
+        f = g.fighters[0];
+      Object.assign(f, {
+        x: side * 1150,
+        y: -450,
+        ground: -1,
+        vy: -15,
+        vx: side * 6,
+      });
+      for (let i = 0; i < 140 && f.ground < 0; i++) {
+        const keys = new Set([side < 0 ? "right" : "left"]);
+        if (!i) keys.add("jump");
+        if (i === 32) {
+          keys.add("up");
+          keys.add("special");
+        }
+        g.step(keys, new Set());
+      }
+      assert.equal(f.lives, 3);
+      assert.ok(f.ground >= 0);
+    }
+});
+test("a launch above the old ceiling survives until the new limit", () => {
+  const g = new Game(),
+    f = g.fighters[0];
+  Object.assign(f, { y: 1150, ground: -1, vy: 9 });
+  g.step(new Set(), new Set());
+  assert.equal(f.lives, 3);
+  f.y = bounds.top;
+  g.step(new Set(), new Set());
+  assert.equal(f.lives, 2);
+});
