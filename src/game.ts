@@ -392,14 +392,60 @@ export const comboPairs = [
     combo("talon", 6, 10, 32, 105, 79, 14, 14, 33, 7, 6),
   ],
 ] as const;
-const shotFinish = combo("volley", 7, 1, 31, 0, 0, 11, 9, 13);
-const smashFinish = combo("breaker", 15, 5, 49, 121, 59, 24, 20, 19);
+// K projectile and L melee finisher, in roster order with owl last.
+export const finishKits = [
+  [
+    combo("needle", 5, 1, 25, 0, 0, 9, 7, 12),
+    combo("ambush", 9, 6, 36, 99, 54, 15, 13, 22, 6),
+  ],
+  [
+    combo("cask", 12, 1, 43, 0, 0, 15, 11, 26),
+    combo("cleaver", 20, 6, 56, 143, 75, 25, 19, 34),
+  ],
+  [
+    combo("comet", 9, 1, 35, 0, 0, 13, 10, 16),
+    combo("collapse", 16, 6, 47, 146, 80, 20, 17, 58),
+  ],
+  [
+    combo("snare", 6, 1, 28, 0, 0, 8, 5, 11),
+    combo("maul", 8, 8, 36, 92, 60, 18, 15, 31, 9, 3),
+  ],
+  [
+    combo("disc", 10, 1, 39, 0, 0, 12, 10, 19),
+    combo("bastion", 14, 7, 45, 117, 84, 20, 17, 26, 3),
+  ],
+  [
+    combo("spritz", 8, 1, 35, 0, 0, 6, 5, 14),
+    combo("shaker", 12, 5, 40, 130, 65, 21, 17, 72),
+  ],
+  [
+    combo("leech", 10, 1, 38, 0, 0, 11, 8, 16),
+    combo("execute", 18, 5, 53, 138, 67, 22, 17, 23),
+  ],
+  [
+    combo("wisp", 9, 1, 36, 0, 0, 10, 8, 18),
+    combo("stampede", 16, 7, 46, 132, 72, 19, 16, 42),
+  ],
+  [
+    combo("plume", 7, 1, 33, 0, 0, 9, 8, 23),
+    combo("typhoon", 11, 8, 42, 124, 83, 17, 16, 68, 4, 5),
+  ],
+] as const;
 const combos = new Map(
-  [...comboPairs.flat(), shotFinish, smashFinish].map((move) => [
-    move.id,
-    move,
-  ]),
+  [...comboPairs, ...finishKits].flat().map((move) => [move.id, move]),
 );
+const routes = new Map(
+  finishKits.flatMap(
+    ([k, l]) =>
+      [
+        [k.id, "shot"],
+        [l.id, "smash"],
+      ] as const,
+  ),
+);
+export function finishRoute(id: string) {
+  return routes.get(id);
+}
 // Pitch is relative to facing, positive above the horizontal. Lock it on startup.
 export function finishContact(
   f: Fighter,
@@ -515,6 +561,7 @@ export class Game {
     d: number;
     kind?: string;
     style?: number;
+    victims?: number;
     vy?: number;
     life?: number;
     f: Fighter;
@@ -652,6 +699,7 @@ export class Game {
     light?: Strike,
     source: "strike" | "spell" | "barrel" = "strike",
     projectileAngle?: number,
+    spellId?: string,
   ) {
     if (!o.lives || o.respawn || f.team === o.team || o.inv || o.impact) return;
     if (source === "strike") f.struck |= 1 << this.fighters.indexOf(o);
@@ -698,7 +746,7 @@ export class Game {
       dmg *= 1.5;
       this.emit(f, "Resonans!");
     }
-    if (f.hero === 0 && light) {
+    if (f.hero === 0 && (light || spellId === "needle")) {
       const target = this.fighters.indexOf(o);
       f.marks = f.mark === target && f.markTime ? Math.min(3, f.marks + 1) : 1;
       f.mark = target;
@@ -716,6 +764,49 @@ export class Game {
     }
     if (f.hero === 6 && source === "strike" && f.action === "heavy")
       f.damage = Math.max(0, f.damage - 6);
+    if (source === "strike") {
+      if (
+        f.move === "ambush" &&
+        f.mark === this.fighters.indexOf(o) &&
+        f.markTime
+      ) {
+        dmg += f.marks * 3;
+        power += f.marks * 2;
+        f.marks = f.markTime = 0;
+        this.emit(o, "Bakhåll!");
+      }
+      if (f.move === "execute" && o.damage >= 100) {
+        dmg += 7;
+        power += 6;
+        this.emit(o, "Domedag!");
+      }
+      if (f.move === "bastion") {
+        f.blocks = Math.min(3, f.blocks + 1);
+        f.shieldCooldown = 0;
+      }
+      if (f.move === "stampede") {
+        f.totem = 360;
+        f.totemX = o.x;
+        f.totemY = o.y;
+      }
+      if (f.move === "typhoon") {
+        f.air = 1;
+        f.rose = f.leapt = false;
+        f.vy = 9;
+        f.ground = -1;
+      }
+      if (f.move === "maul") {
+        f.vx = -5 * f.dir;
+        f.vy = 6;
+        f.ground = -1;
+      }
+      if (f.move === "shaker") {
+        f.vx = -7 * f.dir;
+        f.vy = 4;
+        f.ground = -1;
+      }
+    }
+    if (spellId === "leech") f.damage = Math.max(0, f.damage - 6);
     dmg *= f.boost ? 1.5 : 1;
     // Use pre-hit damage so openers stay unchanged. Cap the extra window at 100 ms.
     const extraStun = Math.min(6, Math.floor(o.damage / 25));
@@ -757,6 +848,11 @@ export class Game {
       : Math.max(launch, minimum - 8 * (o.chain - 1));
     this.stagger(o, baseStun + extraStun);
     o.launch = launch;
+    if (spellId === "snare") {
+      o.vx = Math.max(-12, Math.min(12, (f.x - o.x) * 0.13));
+      o.vy = 4;
+      o.stun = o.stunLength = Math.max(28, o.stun);
+    }
     if (source === "strike") {
       if (f.move === "rift") {
         o.vx = (f.x - o.x) * 0.075;
@@ -885,6 +981,7 @@ export class Game {
         tap("hit") || held("hitPress") || (f.stun === 1 && held("hit"));
       // Resolve the chord in either order before the first attack connects.
       const [chord, finisher] = comboPairs[f.owl ? 8 : f.hero];
+      const [shotFinish, smashFinish] = finishKits[f.owl ? 8 : f.hero];
       const canCombo = !f.stun && !f.charge && !held("shield");
       const dy = +held("up") - +held("down");
       const directed = dx !== 0 || dy !== 0;
@@ -1220,6 +1317,8 @@ export class Game {
                 }
                 const comboSpec = comboMove(move);
                 if (comboSpec) {
+                  if (move === "cleaver")
+                    f.armor = Math.max(f.armor, comboSpec.wind + 4);
                   if (move === "aegis") f.reflect = 12;
                   f.wind = comboSpec.wind;
                   f.cd = f.anim = comboSpec.duration;
@@ -1484,18 +1583,30 @@ export class Game {
           grab = m === "grab";
         const light =
           m === "hit" ? lightMoves(f.hero, f.owl)[f.lightIndex] : undefined;
-        if (first && m === shotFinish.id) {
-          this.shots.push({
-            x: f.x,
-            y: f.y + 38,
-            d: f.dir * Math.cos(f.finishPitch),
-            vy: 15 * Math.sin(f.finishPitch),
-            kind: "volley",
-            life: 36,
-            f,
-            style: f.owl ? 8 : f.hero,
-          });
+        if (first && finishRoute(m) === "shot") {
+          const fire = (x: number, y: number, offset = 0) => {
+            const a = f.finishPitch + offset;
+            this.shots.push({
+              x,
+              y: y + 38,
+              d: f.dir * Math.cos(a),
+              vy: 15 * Math.sin(a),
+              kind: "volley",
+              life: 36,
+              f,
+              style: f.owl ? 8 : f.hero,
+            });
+          };
+          fire(f.x, f.y);
+          if (m === "spritz") {
+            fire(f.x, f.y, 0.29);
+            fire(f.x, f.y, -0.29);
+          }
+          if (m === "wisp" && f.totem) fire(f.totemX, f.totemY);
           return;
+        }
+        if (first && m === "collapse" && f.hasRune) {
+          this.detonate(f, f.runeX, f.runeY, 138, 12, 9);
         }
         if (first && m === "sweep" && f.hero === 2) {
           f.hasRune = true;
@@ -1855,6 +1966,25 @@ export class Game {
     });
     this.shots = this.shots.filter((s) => {
       if (s.life !== undefined && --s.life <= 0) return false;
+      const shot =
+        s.kind === "volley" ? finishKits[s.style ?? 0][0] : undefined;
+      if (shot?.id === "disc" && s.life === 18) {
+        s.d *= -1;
+        s.vy = -(s.vy ?? 0);
+        s.victims = 0;
+      }
+      if (shot?.id === "plume" && (s.life ?? 36) < 33) {
+        const target = this.enemies(s.f).find(
+          (o) => (o.x - s.x) * s.d + ((o.y + 38 - s.y) * (s.vy ?? 0)) / 15 > 0,
+        );
+        if (target) {
+          const a = Math.atan2(s.vy ?? 0, s.d * 15);
+          const delta = Math.atan2(target.y + 38 - s.y, target.x - s.x) - a;
+          const turn = a + 0.092 * Math.sin(delta);
+          s.d = Math.cos(turn);
+          s.vy = 15 * Math.sin(turn);
+        }
+      }
       s.y += s.vy ?? 0;
       s.x +=
         s.d *
@@ -1874,11 +2004,14 @@ export class Game {
         return false;
       }
       const o = this.enemies(s.f).find(
-        (o) => Math.hypot(o.x - s.x, o.y + 32 - s.y) < 55,
+        (o) =>
+          !((s.victims ?? 0) & (1 << this.fighters.indexOf(o))) &&
+          Math.hypot(o.x - s.x, o.y + 32 - s.y) < 55,
       );
       if (o) {
         if (o.reflect) {
           s.f = o;
+          s.victims = 0;
           s.d *= -1;
           if (s.kind === "volley") {
             s.vy = -(s.vy ?? 0);
@@ -1888,22 +2021,34 @@ export class Game {
           this.emit(o, "Speglad!");
           return true;
         }
-        if (s.kind === "volley") {
+        if (shot) {
           const angle = Math.atan2(s.vy ?? 0, s.d * 15);
+          const lift = (shot.angle * Math.PI) / 180;
           this.hit(
             s.f,
             o,
-            shotFinish.damage,
-            shotFinish.power,
+            shot.damage,
+            shot.power,
             false,
             undefined,
             "spell",
             Math.abs(s.vy ?? 0) < 0.01
               ? s.d > 0
-                ? 0.2
-                : Math.PI - 0.2
+                ? lift
+                : Math.PI - lift
               : angle,
+            shot.id,
           );
+          if (shot.id === "cask") {
+            this.emit(o, "Skål!");
+            for (const other of this.enemies(s.f))
+              if (other !== o && Math.hypot(other.x - o.x, other.y - o.y) < 135)
+                this.hit(s.f, other, 9, 8, false, undefined, "spell");
+          }
+          if (shot.id === "disc" || shot.id === "comet") {
+            s.victims = (s.victims ?? 0) | (1 << this.fighters.indexOf(o));
+            return true;
+          }
           return false;
         }
         if (s.kind === "bottle") {

@@ -5,6 +5,7 @@ import {
   lightMoves,
   heavyMove,
   comboMove,
+  finishRoute,
   fighter,
   type Fighter,
 } from "./game";
@@ -122,11 +123,17 @@ export const training = {
       c.fillStyle = "#ff365744";
       const a = arc(f);
       const spring = comboMove(f.action);
-      if (spring && f.action === "volley") {
+      if (spring && finishRoute(f.action) === "shot") {
         c.translate(0, -38);
         c.rotate(-f.finishPitch);
-        c.fillRect(0, -2, 525, 4);
-        c.strokeRect(0, -2, 525, 4);
+        for (const a of f.action === "spritz" ? [-0.29, 0, 0.29] : [0]) {
+          c.save();
+          c.rotate(a);
+          const range = f.action === "disc" ? 255 : 525;
+          c.fillRect(0, -2, range, 4);
+          c.strokeRect(0, -2, range, 4);
+          c.restore();
+        }
       } else if (spring) {
         c.translate(0, -38);
         c.rotate(-f.finishPitch);
