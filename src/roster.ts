@@ -238,6 +238,56 @@ export function portrait(index: number) {
   result.setAttribute("aria-hidden", "true");
   return result;
 }
+const routes = [
+  [
+    "Märknål",
+    "En kastnål ger en skuggmarkering.",
+    "Bakhåll",
+    "Rusa in och förbruka markeringarna för extra skada och kraft.",
+  ],
+  [
+    "Ölfat",
+    "Kasta ett fat som skadar fler fiender nära träffen.",
+    "Vedklyvaren",
+    "Lyft yxan med pansar och hugg tungt.",
+  ],
+  [
+    "Komet",
+    "Skjut en komet genom flera fiender.",
+    "Kollaps",
+    "Krossa fienden och spräng din utlagda runa.",
+  ],
+  [
+    "Jaktkrok / Sökfjäder",
+    "Pantern drar in sitt byte. Ugglans fjäder följer målet.",
+    "Rovsprång / Tyfon",
+    "Pantern studsar bakåt vid träff. Ugglan får ny höjd, hopp och återhämtning.",
+  ],
+  [
+    "Retursköld",
+    "Kasta skölden. Den kan träffa igen på vägen tillbaka.",
+    "Bålverk",
+    "Stöt framåt och återfå ett sköldblock vid träff.",
+  ],
+  [
+    "Spritz",
+    "Spruta tre droppar i en solfjäder.",
+    "Champagnesmäll",
+    "Skjut upp fienden och studsa bakåt av rekylen.",
+  ],
+  [
+    "Blodstöld",
+    "En blodkula läker 6 procentenheter vid träff.",
+    "Avrättning",
+    "Svärdshugget blir starkare mot fiender med minst 100 % skada.",
+  ],
+  [
+    "Irrbloss",
+    "Skjut en ande. En aktiv totem skjuter också.",
+    "Andestamp",
+    "Slå med en andevädur och placera en totem vid träffen.",
+  ],
+];
 const signatures = [
   [],
   [
@@ -300,16 +350,8 @@ export function showAbilities(i: number) {
             ["J J ↗J", signatures[i][2], signatures[i][3]],
           ]
         : h.moves.slice(1, 3)),
-      [
-        "J J ↗K",
-        "Stjärnskott",
-        "Sikta och skjut på avstånd. Alla tre avslutare kan riktas åt åtta håll.",
-      ],
-      [
-        "J J ↗L",
-        "Kraftslag",
-        "Sikta och slå hårt på nära håll. Längre uppladdning.",
-      ],
+      ["J J ↗K", routes[i][0], routes[i][1]],
+      ["J J ↗L", routes[i][2], routes[i][3]],
       ...h.moves.slice(i ? 1 : 3),
     ]
       .map(
