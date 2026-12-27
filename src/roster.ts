@@ -43,9 +43,9 @@ const champions = [
         "Tryck samtidigt för att volta framåt med båda dolkarna.",
       ],
       [
-        "J J →J",
+        "J J ↗J",
         "Flygspark",
-        "Håll framåt vid tredje trycket på J för en flygande dubbelspark.",
+        "Sikta med WASD vid tredje J för en flygande dubbelspark.",
       ],
       ["L", "Krysshugg", "Dra bak båda dolkarna och skär ett kryss."],
       ["K", "Kastknivar", "Kasta tre knivar i en solfjäder."],
@@ -297,10 +297,20 @@ export function showAbilities(i: number) {
       ...(i
         ? [
             ["J + K", signatures[i][0], signatures[i][1]],
-            ["J J →J", signatures[i][2], signatures[i][3]],
+            ["J J ↗J", signatures[i][2], signatures[i][3]],
           ]
-        : []),
-      ...h.moves.slice(1),
+        : h.moves.slice(1, 3)),
+      [
+        "J J ↗K",
+        "Stjärnskott",
+        "Sikta och skjut på avstånd. Alla tre avslutare kan riktas åt åtta håll.",
+      ],
+      [
+        "J J ↗L",
+        "Kraftslag",
+        "Sikta och slå hårt på nära håll. Längre uppladdning.",
+      ],
+      ...h.moves.slice(i ? 1 : 3),
     ]
       .map(
         ([key, title, desc]) =>
