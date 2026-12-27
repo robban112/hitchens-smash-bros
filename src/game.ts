@@ -682,6 +682,8 @@ export class Game {
     if (f.hero === 6 && source === "strike" && f.action === "heavy")
       f.damage = Math.max(0, f.damage - 6);
     dmg *= f.boost ? 1.5 : 1;
+    // Use pre-hit damage so openers stay unchanged. Cap the extra window at 100 ms.
+    const extraStun = Math.min(6, Math.floor(o.damage / 25));
     o.damage += dmg;
     o.meter = Math.min(100, o.meter + dmg * 0.3);
     f.meter = Math.min(100, f.meter + dmg * 0.5);
@@ -704,10 +706,10 @@ export class Game {
     const launch = linker ? 5 : Math.min(45, Math.round(v + 5));
     o.chain = o.stun ? o.chain + 1 : 1;
     const minimum = power >= 14 ? 32 : f.big ? 26 : 20;
-    this.stagger(
-      o,
-      linker ? minimum : Math.max(launch, minimum - 8 * (o.chain - 1)),
-    );
+    const baseStun = linker
+      ? minimum
+      : Math.max(launch, minimum - 8 * (o.chain - 1));
+    this.stagger(o, baseStun + extraStun);
     o.launch = launch;
     if (source === "strike") {
       if (f.move === "rift") {

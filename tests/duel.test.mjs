@@ -288,3 +288,42 @@ test("absent fighters cannot act, be targeted or collect items, including simult
   step();
   assert.equal(g.drop.length, 0);
 });
+
+test("damage extends the combo window by one frame per 25%, capped at six", () => {
+  for (const damage of [0, 24, 25, 50, 75, 100, 125, 150, 300]) {
+    const g = new Game();
+    const [a, b] = g.fighters;
+    b.damage = damage;
+    const light = lightMoves(0)[0];
+    g.hit(a, b, light.damage, light.power, false, light);
+    assert.equal(b.stun, 20 + Math.min(6, Math.floor(damage / 25)));
+    assert.equal(b.stunLength, b.stun);
+    assert.equal(b.launch, 5);
+  }
+});
+test("high damage leaves shield and parry punishment unchanged", () => {
+  for (const parry of [0, 1]) {
+    const g = new Game();
+    const [a, b] = g.fighters;
+    a.damage = b.damage = 150;
+    b.blocking = true;
+    b.parry = parry;
+    g.hit(a, b, 6, 1.55, false, lightMoves(0)[0]);
+    assert.equal(a.stun, parry ? 40 : 14);
+    assert.equal(b.stun, 0);
+  }
+});
+
+test("a delayed second jab links at high damage but leaves a gap at zero", () => {
+  for (const damage of [0, 100, 150]) {
+    const g = new Game();
+    const [a, b] = g.fighters;
+    a.x = 0;
+    b.x = 52;
+    b.damage = damage;
+    for (let frame = 0; frame < 25; frame++)
+      g.step(new Set(frame === 0 || frame === 21 ? ["hit"] : []), new Set());
+    assert.equal(b.damage, damage + 12);
+    assert.equal(b.chain, damage ? 2 : 1);
+  }
+});
