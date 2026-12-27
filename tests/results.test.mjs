@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Game, bounds } from "../src/game.ts";
+
+test("damage totals include armor reductions and boosts and persist through healing and ringouts", () => {
+  const g = new Game(1);
+  const [a, b] = g.fighters;
+  b.armor = 5;
+  g.hit(a, b, 10, 5);
+  assert.equal(a.stats.dealt, 6.5);
+  b.armor = 0;
+  a.boost = 20;
+  g.hit(a, b, 10, 10);
+  assert.equal(a.stats.dealt, 21.5);
+  assert.equal(a.stats.biggest, 15);
+  assert.equal(a.stats.hits, 2);
+  b.damage = 0;
+  a.x = bounds.side + 100;
+  g.step(new Set(), new Set());
+  assert.equal(a.stats.dealt, 21.5);
+  assert.equal(a.stats.hits, 2);
+  assert.equal(new Game().fighters[0].stats.dealt, 0);
+});
+test("parries, reflection and pickups belong to the defender", () => {
+  const g = new Game(1);
+  const [a, b] = g.fighters;
+  b.hero = 4;
+  b.blocking = true;
+  b.parry = 3;
+  g.hit(a, b, 10, 5);
+  assert.equal(b.stats.parries, 1);
+  b.blocking = false;
+  b.reflect = 5;
+  g.hit(a, b, 12, 8);
+  assert.equal(b.stats.dealt, 12);
+  assert.equal(a.stats.dealt, 0);
+  assert.equal(a.stats.hits, 0);
+  g.drop = [b.x, b.y + 32, 1];
+  g.step(new Set(), new Set());
+  assert.equal(b.stats.pickups, 1);
+  assert.equal(a.stats.pickups, 0);
+});

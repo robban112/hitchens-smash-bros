@@ -50,6 +50,7 @@ export class Prediction {
     sim.drop = [...g.drop];
     sim.fighters = g.fighters.map((f, i) => ({
       ...f,
+      stats: { ...f.stats },
       prev: new Set(previous[i]),
     }));
     for (const p of this.pending) this.advance(p.keys);

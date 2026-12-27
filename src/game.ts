@@ -225,6 +225,7 @@ export function fighter(hero: number | boolean, side: number, lives: number) {
     damage: 0,
     lives,
     respawn: 0,
+    stats: { dealt: 0, hits: 0, biggest: 0, parries: 0, pickups: 0 },
     meter: 0,
     stun: 0,
     stunLength: 0,
@@ -610,6 +611,14 @@ export class Game {
     f.action = f.move = "";
     f.launch = 0;
   }
+  private deal(attacker: Fighter, target: Fighter, amount: number) {
+    target.damage += amount;
+    if (amount <= 0) return;
+    const stats = attacker.stats;
+    stats.dealt += amount;
+    stats.hits++;
+    stats.biggest = Math.max(stats.biggest, amount);
+  }
   hit(
     f: Fighter,
     o: Fighter,
@@ -623,7 +632,7 @@ export class Game {
     if (source === "strike") f.struck |= 1 << this.fighters.indexOf(o);
     if (o.reflect && o.hero === 4 && !grab && source === "strike") {
       this.stagger(f, 29);
-      f.damage += dmg;
+      this.deal(o, f, dmg);
       f.vx = -f.dir * 9;
       f.vy = 6;
       this.emit(o, "Reflekterat!");
@@ -632,6 +641,7 @@ export class Game {
     }
     if (o.blocking && !grab && o.blocks > 0) {
       const perfect = o.parry > 0;
+      if (perfect) o.stats.parries++;
       if (--o.blocks === 0) {
         o.shieldCooldown = 300;
         o.blocking = false;
@@ -675,7 +685,7 @@ export class Game {
       power *= 1.25;
     }
     if (o.armor && !grab && power < 13) {
-      o.damage += dmg * 0.65;
+      this.deal(f, o, dmg * 0.65);
       this.emit(o, "Pansar!");
       return;
     }
@@ -684,7 +694,7 @@ export class Game {
     dmg *= f.boost ? 1.5 : 1;
     // Use pre-hit damage so openers stay unchanged. Cap the extra window at 100 ms.
     const extraStun = Math.min(6, Math.floor(o.damage / 25));
-    o.damage += dmg;
+    this.deal(f, o, dmg);
     o.meter = Math.min(100, o.meter + dmg * 0.3);
     f.meter = Math.min(100, f.meter + dmg * 0.5);
     let v =
@@ -1722,6 +1732,7 @@ export class Game {
         !(a === 7 && f.barrel)
       ) {
         this.drop = [];
+        f.stats.pickups++;
         this.emit(f, items[a]);
         switch (a) {
           case 0:
@@ -1767,6 +1778,7 @@ export class Game {
           shieldCooldown: f.shieldCooldown,
           team: f.team,
           ...(this.fighters.length === 3 && i === 2 ? { x: 0 } : {}),
+          stats: f.stats,
           meter: f.meter,
           inv: 104,
           respawn: f.lives > 1 ? 3 * 60 : 0,
