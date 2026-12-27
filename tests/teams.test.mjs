@@ -79,6 +79,7 @@ test("free-for-all keeps three rival identities across respawns and ends at one 
   assert.equal(c.x, 0);
   for (const f of [a, b]) {
     for (let i = 0; i < 2; i++) {
+      while (f.respawn && !g.over) step();
       f.x = bounds.side + 100;
       step();
     }

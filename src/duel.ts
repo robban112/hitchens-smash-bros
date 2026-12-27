@@ -28,6 +28,7 @@ export class Duel {
   >();
   private prediction?: Prediction;
   visual(i: number, f: Fighter) {
+    if (this.game.tick < 0) return f;
     return this.prediction?.visual(i, f, performance.now()) ?? f;
   }
   get ping() {

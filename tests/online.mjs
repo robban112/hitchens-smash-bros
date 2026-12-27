@@ -55,6 +55,7 @@ try {
   await a.screenshot({ path: "test-results/lobby.png" });
   await a.click("#ready");
   await b.waitForSelector("#lobby", { state: "hidden" });
+  await Promise.all([a, b].map((p) => p.waitForSelector("#countdown.go")));
   console.log("Direct connection, character and life settings OK");
   await a.evaluate(() => {
     const ctx = document.querySelector("#effects").getContext("2d");
@@ -94,6 +95,7 @@ try {
   await b.click("#ready");
   await a.click("#ready");
   await b.waitForSelector("#lobby", { state: "hidden" });
+  await Promise.all([a, b].map((p) => p.waitForSelector("#countdown.go")));
   for (const page of [a, b])
     await page.evaluate(() => {
       const ctx = document.querySelector("#effects").getContext("2d"),

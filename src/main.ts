@@ -185,6 +185,7 @@ function play() {
   game.practice = mode.selectedIndex === 5 && !online.room;
   training.show(game.practice);
   if (game.practice) training.reset(game);
+  else game.startCountdown();
   game.sound = cue;
   state = "play";
   el("online").hidden = true;
@@ -526,6 +527,7 @@ const online = lobby(
     game = new Game(seats[0].hero, lives, event, 1);
     game.stage = map.value;
     game.setup(seats);
+    game.startCountdown();
     duel = new Duel(game, online.room!, event);
     el("help").textContent = "Meny";
     el("again").hidden = true;
@@ -538,8 +540,24 @@ const online = lobby(
 );
 start.disabled = false;
 start.textContent = "Starta duell  ›";
+const announcement = el("countdown");
 const scenery = ctx("scenery");
 function draw() {
+  const call = state === "play" ? game.announcement : "";
+  if (announcement.textContent !== call) {
+    announcement.textContent = call;
+    announcement.hidden = !call;
+    announcement.classList.toggle("go", call === "GO!");
+    if (call)
+      announcement.animate(
+        [
+          { transform: "scale(1.35)", opacity: 0.82 },
+          { transform: "scale(.96)", opacity: 1 },
+          { transform: "scale(1)" },
+        ],
+        { duration: 215 },
+      );
+  }
   scenery.clearRect(0, 0, 1600, 900);
   for (const root of roots) root.visible = false;
   c.clearRect(0, 0, 1600, 900);
@@ -561,12 +579,13 @@ function draw() {
       );
     }
   } else {
-    const live = game.fighters.filter((f) => f.lives),
+    const live = game.fighters.filter((f) => f.lives && !f.respawn),
       a = live[0] ?? game.fighters[0],
       free = game.fighters.length === 3,
       team = game.fighters.length > 2;
-    const xs = live.map((f) => f.x),
-      ys = live.map((f) => f.y);
+    const focus = live.length ? live : game.fighters;
+    const xs = focus.map((f) => f.x),
+      ys = focus.map((f) => f.y);
     const floors = game.platforms;
     const inner = floors[0][1] / 2 - 100;
     // Keep pickups clear of the health panels even on the highest platforms.
@@ -598,8 +617,10 @@ function draw() {
     scenery.save();
     scenery.translate(X(0), Y(0));
     scenery.scale(zoom, zoom);
-    if (game.stage === "ship") drawShip(scenery, floors, game.tick);
-    else if (game.stage === "farm") drawFarm(scenery, floors, game.tick);
+    if (game.stage === "ship")
+      drawShip(scenery, floors, Math.max(0, game.tick));
+    else if (game.stage === "farm")
+      drawFarm(scenery, floors, Math.max(0, game.tick));
     else floors.forEach(([x, w, y], i) => platform(scenery, x, -y, w, !i));
     scenery.restore();
     for (const f of live)
@@ -682,6 +703,10 @@ function draw() {
         tag = free
           ? "P" + (i + 1)
           : (f.team ? "R" : "B") + (Math.floor(i / 2) + 1);
+      const returning =
+        f.lives && f.respawn
+          ? "Tillbaka om " + Math.ceil(f.respawn / 60) + " s"
+          : "";
       if (team) {
         const width = game.fighters.length === 6 ? 212 : 302,
           h = free
@@ -704,10 +729,11 @@ function draw() {
         );
         text(
           c,
-          f.lives ? f.lives + " ♥    " + Math.round(f.damage) + "%" : "UTE",
+          returning ||
+            (f.lives ? f.lives + " ♥    " + Math.round(f.damage) + "%" : "UTE"),
           h + width / 2,
           74,
-          26,
+          returning ? 21 : 26,
           f.lives ? "white" : "#958ba1",
         );
         rect(c, h + 16, 85, width - 32, 10, "#403854", 4);
@@ -729,73 +755,75 @@ function draw() {
         }
       }
       if (!f.lives) return;
-      const variant = game.fighters
-        .slice(0, i)
-        .filter((o) => o.hero === f.hero).length;
-      models[variant][f.owl ? heroes.length : f.hero](
-        x,
-        y,
-        zoom * 32 * size,
-        f.dir,
-        f,
-      );
-      if (game.practice) training.draw(f, x, y, zoom * size);
-      if (f.impact && f.stun) {
-        oval(c, x, y - 46 * zoom, 54 * zoom, 54 * zoom, "#fffbb0aa");
-      }
-      if (f.blocking || f.inv) {
-        oval(c, x, y - 46 * zoom, 55 * zoom, 56 * zoom, "#6adaff33");
-        c.strokeStyle = clr;
-        c.lineWidth = 3;
-        c.stroke();
-      }
-      if (f.action !== "hit" || f.charge || f.hero >= 2)
-        spell(f, x, y, zoom * size, game.tick);
-      if (f.stun) {
-        const top = y - zoom * 96 * size;
-        const width = 64 * zoom;
-        rect(c, x - width / 2 - 2, top - 2, width + 4, 10, "#21112c", 4);
-        rect(
-          c,
-          x - width / 2,
-          top,
-          (width * f.stun) / f.stunLength,
-          6,
-          "#ffcc39",
-          3,
+      if (!returning) {
+        const variant = game.fighters
+          .slice(0, i)
+          .filter((o) => o.hero === f.hero).length;
+        models[variant][f.owl ? heroes.length : f.hero](
+          x,
+          y,
+          zoom * 32 * size,
+          f.dir,
+          f,
         );
-        for (let j = 0; j < 3; j++) {
-          const angle = game.tick * 0.19 + (j * 2 * Math.PI) / 3;
-          text(
-            c,
-            "★",
-            x + Math.cos(angle) * zoom * 34,
-            top + zoom * (16 + 5 * Math.sin(angle)),
-            zoom * 15,
-            "#ffdc45",
-          );
+        if (game.practice) training.draw(f, x, y, zoom * size);
+        if (f.impact && f.stun) {
+          oval(c, x, y - 46 * zoom, 54 * zoom, 54 * zoom, "#fffbb0aa");
         }
+        if (f.blocking || f.inv) {
+          oval(c, x, y - 46 * zoom, 55 * zoom, 56 * zoom, "#6adaff33");
+          c.strokeStyle = clr;
+          c.lineWidth = 3;
+          c.stroke();
+        }
+        if (f.action !== "hit" || f.charge || f.hero >= 2)
+          spell(f, x, y, zoom * size, game.tick);
+        if (f.stun) {
+          const top = y - zoom * 96 * size;
+          const width = 64 * zoom;
+          rect(c, x - width / 2 - 2, top - 2, width + 4, 10, "#21112c", 4);
+          rect(
+            c,
+            x - width / 2,
+            top,
+            (width * f.stun) / f.stunLength,
+            6,
+            "#ffcc39",
+            3,
+          );
+          for (let j = 0; j < 3; j++) {
+            const angle = game.tick * 0.19 + (j * 2 * Math.PI) / 3;
+            text(
+              c,
+              "★",
+              x + Math.cos(angle) * zoom * 34,
+              top + zoom * (16 + 5 * Math.sin(angle)),
+              zoom * 15,
+              "#ffdc45",
+            );
+          }
+        }
+        text(
+          c,
+          f.charge
+            ? "GOLF " + Math.round((100 * f.charge) / 80) + "%"
+            : duel
+              ? team
+                ? tag + (mine ? " • DU" : game.seats[i].cpu ? " • CPU" : "")
+                : mine
+                  ? "DU"
+                  : "MOTST."
+              : i
+                ? mode.selectedIndex === 4
+                  ? "P2"
+                  : "DATOR"
+                : "P1",
+          x,
+          y - zoom * 101 * size,
+          18,
+          clr,
+        );
       }
-      text(
-        c,
-        f.charge
-          ? "GOLF " + Math.round((100 * f.charge) / 80) + "%"
-          : duel
-            ? team
-              ? tag + (mine ? " • DU" : game.seats[i].cpu ? " • CPU" : "")
-              : mine
-                ? "DU"
-                : "MOTST."
-            : i
-              ? mode.selectedIndex === 4
-                ? "P2"
-                : "DATOR"
-              : "P1",
-        x,
-        y - zoom * 101 * size,
-        18,
-        clr,
-      );
       if (team) return;
       let h = i ? 902 : 208;
       rect(c, h, 20, 490, 103, "#18142df5", 14);
@@ -809,7 +837,15 @@ function draw() {
         clr,
         "left",
       );
-      text(c, Math.round(f.damage) + "%", h + 467, 74, 46, "#fff", "right");
+      text(
+        c,
+        returning || Math.round(f.damage) + "%",
+        h + 467,
+        returning ? 61 : 74,
+        returning ? 21 : 46,
+        returning ? "#ffdb68" : "#fff",
+        "right",
+      );
       rect(c, h + 23, 82, 298, 15, "#403854", 6);
       rect(c, h + 23, 82, 2.98 * f.meter, 15, "#ffcb37", 6);
       shieldBar(f, h + 23, 104, 298, "#77caff");

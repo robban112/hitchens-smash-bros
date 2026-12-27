@@ -20,9 +20,12 @@ test("ringout preserves charge, reset damage and ends last stock", () => {
   f.meter = 100;
   f.damage = 77;
   for (let n of [1, 0]) {
+    if (!n) for (let i = 0; i < 180; i++) g.step(new Set(), new Set());
     f.x = bounds.side + 1;
     g.step(new Set());
     assert.equal(f.lives, n);
+    assert.equal(f.respawn, n ? 180 : 0);
+    assert.equal(g.over, !n);
     assert.equal(f.meter, 100);
     assert.equal(f.damage, 0);
   }
@@ -243,4 +246,45 @@ test("a recovery special can follow an air jump from deep below the arena", () =
   }
   assert.equal(f.lives, 3);
   assert.ok(f.ground >= 0 && f.y === floors[f.ground][2]);
+});
+
+test("countdown locks both sides for five seconds and unlocks on GO!", () => {
+  const g = new Game();
+  g.startCountdown();
+  const [a, b] = g.fighters;
+  const x = a.x;
+  for (let i = 0; i < 300; i++) {
+    assert.equal(g.announcement, String(5 - Math.floor(i / 60)));
+    g.step(new Set(["right", "hit"]));
+    assert.equal(a.x, x);
+    assert.equal(a.anim, 0);
+    assert.equal(b.anim, 0);
+  }
+  assert.equal(g.announcement, "GO!");
+  g.step(new Set(["right"]), new Set());
+  assert.ok(a.x > x);
+  for (let i = 0; i < 42; i++) g.step(new Set(), new Set());
+  assert.equal(g.announcement, "");
+});
+test("absent fighters cannot act, be targeted or collect items, including simultaneous KOs", () => {
+  const g = new Game();
+  const [a, b] = g.fighters;
+  const step = () => g.step(new Set(["hit", "right"]), new Set(["hit"]));
+  a.x = b.x = bounds.side + 100;
+  step();
+  assert.equal(g.over, false);
+  const x = a.x;
+  g.drop = [x, 32, 1];
+  for (let i = 180; i > 0; i--) {
+    assert.equal(a.respawn, i);
+    assert.equal(g.enemies(a).length, 0);
+    step();
+    assert.equal(a.x, x);
+    assert.equal(a.anim, 0);
+    assert.equal(a.inv, 104);
+    assert.equal(g.drop.length, 3);
+  }
+  assert.equal(g.enemies(a)[0], b);
+  step();
+  assert.equal(g.drop.length, 0);
 });

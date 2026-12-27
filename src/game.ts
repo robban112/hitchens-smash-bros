@@ -224,6 +224,7 @@ export function fighter(hero: number | boolean, side: number, lives: number) {
     flip: 0,
     damage: 0,
     lives,
+    respawn: 0,
     meter: 0,
     stun: 0,
     stunLength: 0,
@@ -465,12 +466,23 @@ export class Game {
   enemies(f: Fighter) {
     const distance = (o: Fighter) => Math.hypot(o.x - f.x, o.y - f.y);
     return this.fighters
-      .filter((o) => o.team !== f.team && o.lives > 0)
+      .filter((o) => o.team !== f.team && o.lives > 0 && !o.respawn)
       .sort((a, b) => distance(a) - distance(b));
   }
 
   fighters: Fighter[];
   tick = 0;
+  startCountdown() {
+    this.tick = -5 * 60;
+  }
+  get announcement() {
+    if (this.practice || this.over) return "";
+    return this.tick < 0
+      ? String(Math.ceil(-this.tick / 60))
+      : this.tick < 42
+        ? "GO!"
+        : "";
+  }
   practice = false;
   drop: number[] = [];
   shots: {
@@ -485,9 +497,9 @@ export class Game {
   stage: StageId = "arena";
   get platforms() {
     return this.stage === "ship"
-      ? shipFloors(this.tick)
+      ? shipFloors(Math.max(0, this.tick))
       : this.stage === "farm"
-        ? farmFloors(this.tick)
+        ? farmFloors(Math.max(0, this.tick))
         : floors;
   }
   lives: number;
@@ -607,7 +619,7 @@ export class Game {
     light?: Strike,
     source: "strike" | "spell" | "barrel" = "strike",
   ) {
-    if (!o.lives || f.team === o.team || o.inv || o.impact) return;
+    if (!o.lives || o.respawn || f.team === o.team || o.inv || o.impact) return;
     if (source === "strike") f.struck |= 1 << this.fighters.indexOf(o);
     if (o.reflect && o.hero === 4 && !grab && source === "strike") {
       this.stagger(f, 29);
@@ -738,6 +750,10 @@ export class Game {
   private frozenKeys: Keys[] = [];
   advance(inputs: (Keys | undefined)[]) {
     if (this.over) return;
+    if (this.tick < 0) {
+      this.tick++;
+      return;
+    }
     const previousFloors = this.platforms;
     this.tick++;
     const floors = this.platforms;
@@ -745,7 +761,7 @@ export class Game {
       // Move supported actors before input so jumps and drop-through start at the new platform position.
       for (const f of this.fighters) {
         const index = f.hang ? f.hang - 1 : f.ground;
-        if (index < 0) continue;
+        if (index < 0 || f.respawn) continue;
         f.x += floors[index][0] - previousFloors[index][0];
         f.y += floors[index][2] - previousFloors[index][2];
       }
@@ -763,6 +779,10 @@ export class Game {
           for (const key of keys) (this.frozenKeys[i] ??= new Set()).add(key);
       });
     const paused = this.fighters.map((f, i) => {
+      if (f.respawn) {
+        f.respawn--;
+        return true;
+      }
       if (!f.impact) return false;
       f.impact--;
       for (const key of inputs[i] ?? [])
@@ -1191,7 +1211,7 @@ export class Game {
                   f.lightWindow =
                     f.lightIndex < moves.length - 1 ? strike.duration + 21 : 0;
                   // Step into the next stroke without crossing the target.
-                  const gap = (this.enemies(f)[0].x - f.x) * f.dir;
+                  const gap = ((this.enemies(f)[0]?.x ?? f.x) - f.x) * f.dir;
                   if (f.lightIndex && gap > 48 && gap < 145)
                     f.vx = f.dir * Math.min(9, (gap - 48) / 3);
                 } else f.lightWindow = 0;
@@ -1211,6 +1231,7 @@ export class Game {
                     f.hero === 0 &&
                     f.marks === 3 &&
                     marked?.lives &&
+                    !marked.respawn &&
                     Math.abs(f.x - marked.x) < 400
                   ) {
                     f.x = marked.x - marked.dir * 42;
@@ -1738,6 +1759,7 @@ export class Game {
         f.y > bounds.top
       ) {
         this.emit(f, "Utslagen!");
+        this.frozenKeys[i]?.clear();
         Object.assign(f, fighter(f.hero, i % 2 ? 1 : -1, f.lives - 1), {
           blocks: f.blocks,
           shieldCooldown: f.shieldCooldown,
@@ -1745,6 +1767,7 @@ export class Game {
           ...(this.fighters.length === 3 && i === 2 ? { x: 0 } : {}),
           meter: f.meter,
           inv: 104,
+          respawn: f.lives > 1 ? 3 * 60 : 0,
         });
       }
     });

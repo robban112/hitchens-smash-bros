@@ -36,6 +36,7 @@ try {
     };
   });
   await page.click("#start");
+  await page.waitForSelector("#countdown.go");
   await page.waitForFunction(() =>
     ["PHILLE", "ERIK"].every((name) =>
       [...window.hud].some((s) => s.startsWith(name)),
@@ -58,6 +59,7 @@ try {
   await page.selectOption("#stocks", "1");
   await page.click("#rogue");
   await page.click("#start");
+  await page.waitForSelector("#countdown.go");
   await page.keyboard.down("KeyD");
   await page.keyboard.press("Space");
   await page.waitForTimeout(100);

@@ -33,6 +33,7 @@ try {
   });
   await page.goto(process.argv[2] || "http://127.0.0.1:5182/");
   await page.click("#start");
+  await page.waitForSelector("#countdown.go");
   await page.waitForFunction(
     () => window.loops === 1 && window.ctx.state === "running",
     null,

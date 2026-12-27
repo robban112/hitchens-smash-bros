@@ -16,6 +16,7 @@ try {
   await p.screenshot({ path: "test-results/" + stage + "-menu.png" });
   await p.click("#start");
   await p.waitForSelector("#menu", { state: "hidden" });
+  await p.waitForSelector("#countdown.go");
   await p.waitForTimeout(1000);
   await p.screenshot({ path: "test-results/" + stage + ".png" });
   assert.deepEqual(errors, []);

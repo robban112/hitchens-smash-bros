@@ -46,6 +46,7 @@ try {
     await host.click("#ready");
     for (const p of players)
       await p.waitForSelector("#lobby", { state: "hidden" });
+    await host.waitForSelector("#countdown.go");
     await host.waitForTimeout(800);
     await host.keyboard.down("a");
     await host.waitForTimeout(2700);
@@ -131,6 +132,7 @@ try {
         ),
       ),
     );
+    await host.waitForSelector("#countdown.go");
     await players[1].keyboard.down("a");
     await host.waitForTimeout(1400);
     await host.screenshot({ path: "test-results/battle" + size + ".png" });

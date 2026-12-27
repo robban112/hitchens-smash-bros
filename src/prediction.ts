@@ -60,6 +60,8 @@ export class Prediction {
     if (
       !p ||
       p.lives !== f.lives ||
+      f.respawn ||
+      p.respawn ||
       f.stun ||
       f.hang ||
       Math.hypot(p.x - f.x, p.y - f.y) > 140

@@ -26,6 +26,7 @@ try {
     await page.selectOption("#mode", { index: 4 });
     await page.click("#" + (id === "owl" ? "cat" : id));
     await page.click("#start");
+    await page.waitForSelector("#countdown.go");
     await page.evaluate(() => {
       let time = performance.now();
       window.requestAnimationFrame = (cb) => {

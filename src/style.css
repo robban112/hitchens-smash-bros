@@ -890,3 +890,26 @@ main:has(#overlay:not([hidden])) #training {
 #stage #soloRatings {
   top: 21.8%;
 }
+
+#countdown {
+  position: absolute;
+  inset: 30% 0 auto;
+  pointer-events: none;
+  text-align: center;
+  font:
+    italic 1000 13cqw/1.2 Arial,
+    sans-serif;
+  letter-spacing: -0.05em;
+  color: #fff5cb;
+  -webkit-text-stroke: 0.9cqw #160f30;
+  paint-order: stroke fill;
+  text-shadow:
+    0 0.55cqw #ff8b21,
+    0 1cqw #160f30,
+    0 1.15cqw 2cqw #14082ba8;
+}
+#countdown.go {
+  color: #ffde32;
+  top: 23%;
+  font-size: 10cqw;
+}
