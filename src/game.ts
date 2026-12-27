@@ -71,6 +71,7 @@ export const heroStats = [
   { weight: 9, strength: 8, speed: 4, lift: -1 }, // Hitchen
   { weight: 4, strength: 3, speed: 8, lift: -1 }, // Ralle
   { weight: 8, strength: 9, speed: 5, lift: 1 }, // Erik
+  { weight: 6, strength: 7, speed: 7, lift: 2 }, // Sebbe
 ].map((stats) => {
   const mobility = 11 - stats.weight;
   const leap = mobility + stats.lift;
@@ -86,7 +87,7 @@ export const heroStats = [
   };
 });
 const heroFrames = (frames: number, id: number) =>
-  Math.max(1, Math.round(frames * heroStats[id === 7 ? 3 : id].timing));
+  Math.max(1, Math.round(frames * heroStats[id === 8 ? 3 : id].timing));
 const heavies = [
   { wind: 16, recovery: 19, reach: 132, height: 88, damage: 20, power: 15 },
   { wind: 29, recovery: 33, reach: 173, height: 75, damage: 31, power: 22 },
@@ -95,6 +96,7 @@ const heavies = [
   { wind: 22, recovery: 27, reach: 147, height: 91, damage: 24, power: 17 },
   { wind: 14, recovery: 21, reach: 173, height: 83, damage: 16, power: 14 },
   { wind: 24, recovery: 28, reach: 180, height: 119, damage: 26, power: 20 },
+  { wind: 21, recovery: 26, reach: 167, height: 105, damage: 23, power: 18 },
   { wind: 18, recovery: 21, reach: 250, height: 94, damage: 11, power: 19 },
 ].map((h, i) => ({
   ...h,
@@ -102,7 +104,7 @@ const heavies = [
   recovery: heroFrames(h.recovery, i),
 }));
 export function heavyMove(f: Fighter) {
-  return heavies[f.owl ? 7 : f.hero];
+  return heavies[f.owl ? 8 : f.hero];
 }
 const chains = [
   dagger,
@@ -112,6 +114,11 @@ const chains = [
   [axe[0], dagger[2], axe[2]],
   [dagger[0], claws[1], { ...dagger[3], reach: 146 }],
   [axe[0], axe[1], { ...axe[2], reach: 159 }],
+  [
+    { ...dagger[2], reach: 112 },
+    { ...axe[1], duration: 18, damage: 9, reach: 125 },
+    { ...dagger[3], reach: 144, power: 14, damage: 15 },
+  ],
   wings,
 ].map((moves, i) =>
   moves.map((m) => ({
@@ -121,7 +128,7 @@ const chains = [
   })),
 );
 export function lightMoves(hero: boolean | number, owl = false) {
-  return chains[owl ? 7 : +hero];
+  return chains[owl ? 8 : +hero];
 }
 type Strike = (typeof dagger)[number];
 export function fighter(hero: number | boolean, side: number, lives: number) {
@@ -131,6 +138,9 @@ export function fighter(hero: number | boolean, side: number, lives: number) {
     big: +hero === 1,
     owl: false,
     morph: 0,
+    totem: 0,
+    totemX: 0,
+    totemY: 0,
     leapt: false,
     spells: 0,
     mark: -1,
@@ -223,15 +233,15 @@ export function arc(f: Fighter) {
   const row = arcs[f.action];
   if (!row) return;
   const [wind, frames, rest, length, from, to, damage, power, angle] = row;
-  const id = f.owl ? 7 : f.hero;
+  const id = f.owl ? 8 : f.hero;
   return {
-    wind: heroFrames(wind + [0, 4, 2, -1, 3, 0, 2, 0][id], id),
+    wind: heroFrames(wind + [0, 4, 2, -1, 3, 0, 2, 1, 0][id], id),
     frames,
-    rest: heroFrames(rest + [0, 5, 2, 0, 3, 0, 3, 1][id], id),
-    length: length + [0, 22, 27, -6, 10, 18, 24, 9][id],
+    rest: heroFrames(rest + [0, 5, 2, 0, 3, 0, 3, 1, 1][id], id),
+    length: length + [0, 22, 27, -6, 10, 18, 24, 17, 9][id],
     from,
     to,
-    damage: damage + [0, 4, 1, 1, 2, 0, 3, -1][id],
+    damage: damage + [0, 4, 1, 1, 2, 0, 3, 1, -1][id],
     power,
     angle,
   };
@@ -277,7 +287,7 @@ function launchAngle(f: Fighter, grab: boolean, source: string) {
     arc(f)?.angle ??
     (
       {
-        heavy: [24, 44, 66, 33, 69, 34, 41, 6][f.owl ? 7 : f.hero],
+        heavy: [24, 44, 66, 33, 69, 34, 41, 57, 6][f.owl ? 8 : f.hero],
         dash: 21,
         rise: 79,
         pounce: 53,
@@ -287,7 +297,7 @@ function launchAngle(f: Fighter, grab: boolean, source: string) {
         special: 40,
         nova: 55,
         eclipse: 57,
-        hit: [25, 42, 62, 38, 51, 29, 44][f.hero],
+        hit: [25, 42, 62, 38, 51, 29, 44, 49][f.hero],
       } as Record<string, number>
     )[f.move] ??
     33
@@ -411,6 +421,19 @@ export class Game {
     ) {
       k.clear();
       press("special");
+    }
+    if (f.hero === 7 && !f.cd && !returnHome && !f.stun && f.meter < 100) {
+      if (!f.totem && f.ground >= 0 && t % 90 === 0) {
+        k.clear();
+        press("down");
+        press("special");
+      } else if (
+        t % 43 === 0 &&
+        (Math.abs(dx) < 200 || (f.totem && Math.abs(o.x - f.totemX) < 130))
+      ) {
+        k.clear();
+        press("special");
+      }
     }
     if (f.hero === 3 && !f.morph && !returnHome && t % 240 === 60) {
       press("down");
@@ -685,6 +708,7 @@ export class Game {
         "giant",
         "landing",
         "morph",
+        "totem",
         "ghost",
         "wings",
         "roll",
@@ -819,7 +843,8 @@ export class Game {
               (cmd === "ult" || (!cmd && held("ult"))) &&
               f.meter >= 100
             ) {
-              if (f.hero >= 4) move = ["car", "festival", "grave"][f.hero - 4];
+              if (f.hero >= 4)
+                move = ["car", "festival", "grave", "storm"][f.hero - 4];
               else if (f.hero === 2) move = "nova";
               else if (f.hero === 3) move = "eclipse";
               else if (f.big) move = "beer";
@@ -867,6 +892,7 @@ export class Game {
                   "car",
                   "festival",
                   "grave",
+                  "storm",
                 ].includes(move);
                 if (ult) f.meter = 0;
                 f.struck = f.active = f.age = f.confirm = 0;
@@ -897,6 +923,17 @@ export class Game {
                         ? 10
                         : 21);
                 f.anim = f.wind + 10;
+                if (move === "storm") {
+                  f.wind = 23;
+                  f.anim = 48;
+                  f.cd = 65;
+                  this.emit(f, "Åskstorm!");
+                }
+                if (f.hero === 7 && move === "special") {
+                  f.wind = 9;
+                  f.anim = 24;
+                  f.cd = 38;
+                }
                 if (move === "car") {
                   f.wind = 9;
                   f.anim = 42;
@@ -989,6 +1026,20 @@ export class Game {
                     } else f.x += f.dir * 145;
                     f.inv = Math.max(f.inv, 10);
                     f.vx = 0;
+                  } else if (f.hero === 7) {
+                    if (f.totem) {
+                      f.x = f.totemX;
+                      f.y = f.totemY;
+                      f.totem = 0;
+                      f.vx = f.vy = 0;
+                      f.fast = false;
+                      f.inv = Math.max(9, f.inv);
+                      this.emit(f, "Andesteg!");
+                    } else {
+                      f.vx = 0;
+                      f.wind = 7;
+                      f.anim = 19;
+                    }
                   } else f.vx = f.dir * [16, 11, 0, 0, 10, 19, 13][f.hero];
                 }
                 if (move === "down" && f.hero === 3) {
@@ -1005,7 +1056,13 @@ export class Game {
                   this.emit(f, "Arkan spegel");
                   this.sound(f, "shift");
                 } else if (move === "down") {
-                  if (f.hero === 4) {
+                  if (f.hero === 7) {
+                    f.totem = 360;
+                    f.totemX = f.x;
+                    f.totemY = f.y;
+                    this.sound(f, "shift");
+                    this.emit(f, "Åsktotem!");
+                  } else if (f.hero === 4) {
                     f.reflect = 35;
                     this.emit(f, "Reflective damage");
                   } else if (f.hero === 5) {
@@ -1085,6 +1142,13 @@ export class Game {
                 )
               ? 3
               : 1);
+        if (
+          f.hero === 7 &&
+          ["storm", "dash", "special", "rise"].includes(f.move)
+        ) {
+          this.sound(f, f.move === "storm" ? "slam" : "shift");
+          if (f.move === "storm" || f.move === "special") f.active = 1;
+        }
         if (f.move === "car") {
           f.active = 32;
           f.vx = f.dir * 17;
@@ -1172,6 +1236,33 @@ export class Game {
             continue;
           }
           const dist = o.x - f.x;
+          if (f.hero === 7 && (m === "special" || m === "storm")) {
+            const storm = m === "storm";
+            const near = Math.hypot(dist, o.y - f.y) < (storm ? 285 : 205);
+            const echo =
+              f.totem &&
+              Math.hypot(o.x - f.totemX, o.y - f.totemY) < (storm ? 285 : 145);
+            if (near || echo)
+              this.hit(
+                f,
+                o,
+                storm ? 36 : 12,
+                storm ? 24 : 9,
+                false,
+                undefined,
+                "spell",
+              );
+            continue;
+          }
+          if (f.hero === 7 && m === "dash") {
+            if (
+              dist * f.dir >= -20 &&
+              Math.abs(dist) < 245 &&
+              Math.abs(o.y - f.y) < 62
+            )
+              this.hit(f, o, 9, 13);
+            continue;
+          }
           if (["car", "festival", "grave"].includes(m)) {
             if (
               m === "car" &&

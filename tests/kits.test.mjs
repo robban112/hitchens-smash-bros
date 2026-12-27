@@ -15,6 +15,7 @@ for (const [id, move] of [
   [4, "car"],
   [5, "festival"],
   [6, "grave"],
+  [7, "storm"],
 ]) {
   test(move + " uses a full meter and lands once", () => {
     const { a, b, lines, step, wait } = match(id);
@@ -102,4 +103,39 @@ test("Thiccel can bypass form cooldown only on a confirmed pounce", () => {
     step("down", "special");
     assert.equal(a.owl, !!confirm);
   }
+});
+
+test("Sebbe's lightning echoes at range and his return consumes the totem", () => {
+  const { a, b, step, wait } = match(7);
+  step("down", "special");
+  assert.equal(a.totem, 360);
+  const x = a.x;
+  b.x = x + 60;
+  a.x = 300;
+  wait(64);
+  step("special");
+  wait(12);
+  assert.equal(b.damage, 12);
+  wait(32);
+  step("left", "special");
+  assert.equal(a.x, x);
+  assert.equal(a.totem, 0);
+});
+test("overlapping pulses hit once, expire and never shock allies", () => {
+  const { g } = match(7);
+  g.setup([7, 0, 1, 2].map((hero) => ({ hero, cpu: false, level: 0 })));
+  const [a, b, c, d] = g.fighters;
+  b.x = c.x = a.x + 45;
+  d.x = 490;
+  const tick = (...keys) =>
+    g.advance(g.fighters.map((_, i) => new Set(i ? [] : keys)));
+  tick("down", "special");
+  for (let i = 0; i < 64; i++) tick();
+  tick("special");
+  for (let i = 0; i < 30; i++) tick();
+  assert.equal(b.damage, 12);
+  assert.equal(c.damage, 0);
+  assert.equal(d.damage, 0);
+  for (let i = 0; i < 300; i++) tick();
+  assert.equal(a.totem, 0);
 });
