@@ -1,4 +1,4 @@
-import { fx as c, oval, text } from "./arena";
+import { fx as c, oval, text, rect } from "./arena";
 import {
   arc,
   arcAngle,
@@ -197,7 +197,7 @@ export function spell(
     bright = big ? "#ffdc62" : "#bcffff",
     color =
       f.hero >= 4
-        ? ["#ffce42", "#ff659f", "#6ddfff"][f.hero - 4]
+        ? ["#ffce42", "#ff659f", "#6ddfff", "#51ffcb"][f.hero - 4]
         : f.hero === 2
           ? "#cd5cff"
           : f.hero === 3
@@ -264,6 +264,32 @@ export function spell(
       if (f.big)
         for (let i = 0; i < 5; i++)
           shard(tipX, tipY, i * 1.26 + tick * 0.1, 18, 4, color);
+    }
+    c.restore();
+    return;
+  }
+  if (
+    f.hero === 7 &&
+    ["storm", "special", "dash", "down", "rise"].includes(m)
+  ) {
+    if (m === "dash" || m === "rise") {
+      if (m === "rise") c.rotate(-Math.PI / 2);
+      c.globalAlpha = Math.min(1, f.anim / 7);
+      for (let j = 0; j < 5; j++) {
+        c.beginPath();
+        c.strokeStyle = j % 2 ? bright : color;
+        c.lineWidth = 4;
+        c.ellipse(
+          (tick * 7 + j * 47) % 235,
+          m === "rise" ? 0 : -42,
+          12,
+          24 + j * 6,
+          0,
+          -1.7,
+          1.8,
+        );
+        c.stroke();
+      }
     }
     c.restore();
     return;
@@ -752,4 +778,85 @@ export function spell(
     }
   }
   c.restore();
+}
+
+export function spiritField(
+  f: Fighter,
+  X: (x: number) => number,
+  Y: (y: number) => number,
+  z: number,
+  tick: number,
+) {
+  const jade = "#48ffcc",
+    gold = "#ffcf54";
+  const storm = f.action === "storm";
+  function pulse(x: number, y: number, echo: boolean) {
+    c.save();
+    c.translate(X(x), Y(y));
+    c.scale(z, z);
+    c.shadowColor = jade;
+    c.shadowBlur = 10;
+    if (echo) {
+      oval(c, 0, 0, 38, 10, "#20e0b777");
+      rect(c, -14, -65, 28, 66, "#572747", 6);
+      for (const h of [-60, -32, -11]) rect(c, -17, h, 34, 5, gold, 2);
+      for (const side of [-1, 1]) {
+        shard(16 * side, -63, -Math.PI / 2 + side * 0.48, 22, 6, "#fff4c9");
+        shard(7 * side, -44, side * 0.4, 7, 4, jade);
+      }
+      shard(0, -82 + Math.sin(tick * 0.1) * 4, Math.PI / 2, 14, 9, jade);
+      c.lineWidth = 3;
+      c.strokeStyle = gold;
+      c.beginPath();
+      c.arc(0, -82, 22, -Math.PI / 2, -Math.PI / 2 + (tau * f.totem) / 360);
+      c.stroke();
+    }
+    if (f.anim && (storm || f.action === "special")) {
+      const r = storm ? 285 : echo ? 145 : 205;
+      const charge = f.wind ? 1 - f.wind / (storm ? 23 : 9) : 1;
+      c.globalAlpha = f.wind ? 0.35 + charge * 0.55 : Math.min(1, f.anim / 14);
+      c.lineWidth = 3;
+      c.strokeStyle = jade;
+      c.beginPath();
+      c.ellipse(0, 0, r, 29, 0, 0, tau);
+      c.stroke();
+      for (let j = 0; j < 12; j++) {
+        const a = tick * 0.04 + (j * tau) / 12;
+        shard(Math.cos(a) * r, Math.sin(a) * 29, a, 10, 5, j % 2 ? gold : jade);
+      }
+      if (!f.wind) {
+        for (let j = -2; j <= 2; j++) {
+          const base = j * r * 0.43;
+          const seed = j * 39 + Math.floor(tick / 4);
+          const height = storm ? 470 : 180;
+          const end = j === 0 ? (echo ? -95 : -108) : 0;
+          c.beginPath();
+          c.moveTo(base, end);
+          for (let k = 1; k <= 12; k++) {
+            const x = base + Math.sin(seed + k * 2.39) * (storm ? 24 : 12);
+            const y = end - ((height + end) * k) / 12;
+            c.lineTo(x, y);
+            if (k === 4 || k === 9) {
+              const d = Math.sin(seed + k) > 0 ? 1 : -1;
+              c.lineTo(x + d * 30, y + 14);
+              c.lineTo(x + d * 22, y + 21);
+              c.lineTo(x + d * 49, y + 43);
+              c.moveTo(x, y);
+            }
+          }
+          c.lineJoin = "round";
+          c.lineWidth = 8;
+          c.strokeStyle = "#00cfa6";
+          c.stroke();
+          c.lineWidth = 3;
+          c.strokeStyle = "#eefffe";
+          c.stroke();
+          oval(c, base, end, 16, 6, "#fbffea");
+        }
+      }
+    }
+    c.restore();
+  }
+  if (f.totem) pulse(f.totemX, f.totemY, true);
+  pulse(f.x, f.y, false);
 }

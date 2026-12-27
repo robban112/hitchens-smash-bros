@@ -36,12 +36,15 @@ try {
     await g.locator("#roomRatings meter").first().getAttribute("value"),
     "5",
   );
+  await g.locator("#roster button").nth(7).click();
+  assert.match(await g.innerText("#details"), /Åsktotem/);
+  await g.screenshot({ path: "test-results/sebbe-room.png" });
   await g.click("#ready");
   await h.waitForSelector("#ready:enabled");
   await h.selectOption("#roomFormat", "2");
   await g.waitForSelector(".seat");
   assert.equal(await g.innerText("#ready"), "Redo");
-  assert.match(await h.innerText('[data-seat="1"]'), /Bobbo/);
+  assert.match(await h.innerText('[data-seat="1"]'), /Sebbe/);
   await h.getByLabel("R1 plats").selectOption({ index: 1 });
   await g.waitForFunction(() =>
     document.querySelector("#peer").textContent.includes("B2"),
@@ -67,6 +70,10 @@ try {
   await h.click("#ready");
   for (const p of [g, third])
     await p.waitForSelector("#lobby", { state: "hidden" });
+  await g.keyboard.down("s");
+  await g.keyboard.press("k", { delay: 80 });
+  await g.keyboard.up("s");
+  await h.waitForTimeout(420);
   await h.keyboard.press("Escape");
   await h.click("#back");
   for (const p of [g, third]) await p.waitForSelector("#ready:enabled");

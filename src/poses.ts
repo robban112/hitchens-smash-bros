@@ -168,6 +168,21 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
         knees[1].rotation.z = -0.41 * extend;
         return;
       }
+      if (
+        name === "sebbe" &&
+        ["storm", "special", "dash", "down", "rise"].includes(m)
+      ) {
+        const channel = m === "storm" || m === "rise";
+        const cast = f.wind ? 1 : smooth(f.anim / 12);
+        arm.rotation.z = channel ? 2.45 * cast : 1.28 * cast;
+        blade.rotation.z =
+          -arm.rotation.z +
+          (m === "dash" ? -1.12 : m === "down" ? -0.58 : 0.18) * cast;
+        back.rotation.z = (channel ? -2.25 : -0.9) * cast;
+        spine.rotation.z = (m === "down" ? -0.62 : 0.16) * cast;
+        head.rotation.x = (channel ? -0.28 : 0.16) * cast;
+        return;
+      }
       if (m === "special" && rogue) {
         arm.rotation.z = 1.2;
         back.rotation.z = -1.42;
@@ -263,7 +278,7 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
           blade.rotation.z = -0.23;
         }
       } else if (f.hero >= 4) {
-        const long = f.hero === 6;
+        const long = f.hero === 6 || f.hero === 7;
         spine.rotation.z = 0.35 * pull - 0.52 * swing;
         arm.rotation.z = (heavy ? 2.36 : 1.55) * pull + 0.96 * swing;
         blade.rotation.z =
@@ -276,6 +291,12 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
           arm.position.x += 0.45 * swing;
           spine.rotation.y = 0.72 * draw;
           head.rotation.z = -spine.rotation.z;
+        }
+        if (name === "sebbe" && !heavy) {
+          arm.position.x += (index === 0 ? 0.73 : 0.24) * swing;
+          blade.rotation.z =
+            -arm.rotation.z + 0.35 * pull - [1.55, 0.14, 2.1][index] * swing;
+          spine.rotation.y = (index === 2 ? 1.18 : 0.25) * swing;
         }
         if (long) {
           left.rotation.z = -1.24 * draw;

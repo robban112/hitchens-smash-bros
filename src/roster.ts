@@ -197,6 +197,28 @@ const champions = [
       ["Q", "AH", "Res isspikar runt dig och stjäl liv."],
     ],
   },
+  {
+    name: "Sebbe",
+    role: "Schaman",
+    style: "Stormens väktare · Ditt totem upprepar blixtar och åskstormar.",
+    moves: [
+      ["J × 3", "Andestav", "Stöt, lyft och svep med staven."],
+      ["L", "Jordskred", "Ett tungt stavslag som slungar fienden uppåt."],
+      ["K", "Blixtpuls", "Slå med blixtar runt dig och ditt totem."],
+      [
+        "A/D + K",
+        "Andesteg",
+        "Återvänd till ditt totem och förbruka det. Utan totem skickar du en vindstöt.",
+      ],
+      ["W + K", "Uppvind", "Rid på en virvelvind och lyft fiender."],
+      ["S + K", "Åsktotem", "Placera ett totem i sex sekunder."],
+      [
+        "Q",
+        "Åskstorm",
+        "Kalla ner en storm runt dig och ditt totem. Varje fiende träffas en gång.",
+      ],
+    ],
+  },
 ];
 export const names = champions.map((h) => h.name);
 const portraits: HTMLCanvasElement[] = [];
@@ -208,7 +230,7 @@ export function roster(onSelect: () => void) {
     const btn = document.createElement("button");
     btn.className =
       "champion " +
-      ["blue", "red", "violet", "green", "gold", "rose", "ice"][i];
+      ["blue", "red", "violet", "green", "gold", "rose", "ice", "jade"][i];
     btn.innerHTML =
       '<canvas width="440" height="440" aria-hidden="true"></canvas><span>' +
       h.name +
@@ -282,10 +304,10 @@ export function capturePortraits(source: HTMLCanvasElement) {
     c.clearRect(0, 0, 440, 440);
     c.drawImage(
       source,
-      ((i + 0.5) * 1600) / 7 - 113,
-      328,
-      226,
-      226,
+      ((i + 0.5) * 1600) / names.length - 100,
+      344,
+      200,
+      200,
       0,
       0,
       440,

@@ -634,8 +634,12 @@ dialog h2 {
   --t: #94deff;
   --fill: #414784;
 }
+.jade {
+  --t: #7affdd;
+  --fill: #006b66;
+}
 #menu .hero {
-  width: 13%;
+  width: 11.6%;
   bottom: 23%;
 }
 #menu .hero span {
@@ -662,8 +666,8 @@ dialog h2 {
 #roster .champion small {
   display: none;
 }
-#roster .champion:last-child {
-  grid-column: 2;
+#roster .champion:nth-last-child(-n + 2) {
+  transform: translateX(51.5%);
 }
 
 #training:not([hidden]) {

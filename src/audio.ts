@@ -154,6 +154,11 @@ export function cue(f: Fighter, kind: string) {
       sample("magic", 0.52, f.hero === 2 ? 0.76 : 1.55, p);
       break;
     case "swing": {
+      if (f.hero === 7) {
+        sample("magic", 0.46, f.action === "heavy" ? 0.45 : 0.88, p);
+        sample("impact", 0.23, 0.7, p, 0.06);
+        break;
+      }
       if (f.hero === 2) {
         sample("magic", 0.49, f.action === "heavy" ? 0.6 : 1.14, p);
         break;

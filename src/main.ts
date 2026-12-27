@@ -6,7 +6,7 @@ import { lobby } from "./lobby";
 import { Duel } from "./duel";
 
 import { cue, startSound, stopSound, resumeSound, pauseSound } from "./audio";
-import { Bursts, spell } from "./effects";
+import { Bursts, spell, spiritField } from "./effects";
 import "./style.css";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -286,7 +286,7 @@ function model(name: string, original: T.Object3D, alternate: number) {
     obj.traverse((node) => {
       if (
         node instanceof T.Mesh &&
-        /^(1564db|30edff|df342c|ff7729|6631bc|dc67ff|202042|27e7ab|2653ac|087066|555077|ffd344|f34978|8eeaff)$/i.test(
+        /^(1564db|30edff|df342c|ff7729|6631bc|dc67ff|202042|27e7ab|2653ac|087066|555077|ffd344|f34978|8eeaff|00ad90|143943|91ffe3)$/i.test(
           node.material.name,
         )
       ) {
@@ -387,6 +387,7 @@ const rigs = [
   "hitchen",
   "ralle",
   "erik",
+  "sebbe",
   "owl",
 ];
 const originals = await Promise.all(
@@ -418,7 +419,8 @@ function draw() {
   c.clearRect(0, 0, 1600, 900);
   if (state === "menu") {
     for (let i = 0; i < heroes.length; i++) {
-      let x = ((i + 0.5) * 1600) / heroes.length + (i === 1 ? 22 : 0);
+      let x =
+        ((i + 0.5) * 1600) / heroes.length + (i === 1 ? 22 : i === 2 ? -7 : 0);
       oval(c, x, 551, 87, 8, "#130d27aa");
       models[0][i](x, 540, i === chosen ? 61 : 55, i % 2 ? -1 : 1);
     }
@@ -453,6 +455,8 @@ function draw() {
     c.scale(zoom, zoom);
     floors.forEach(([x, w, y], i) => platform(c, x, -y, w, !i));
     c.restore();
+    for (const f of live)
+      if (f.hero === 7) spiritField(f, X, Y, zoom, game.tick);
     const [dx, dy, item] = game.drop;
     if (game.drop.length) drawDrop(c, item, X(dx), Y(dy), zoom, game.tick);
     for (const f of game.fighters)
@@ -581,7 +585,13 @@ function draw() {
       const variant = game.fighters
         .slice(0, i)
         .filter((o) => o.hero === f.hero).length;
-      models[variant][f.owl ? 7 : f.hero](x, y, zoom * 32 * size, f.dir, f);
+      models[variant][f.owl ? heroes.length : f.hero](
+        x,
+        y,
+        zoom * 32 * size,
+        f.dir,
+        f,
+      );
       if (game.practice) training.draw(f, x, y, zoom * size);
       if (f.impact && f.stun) {
         oval(c, x, y - 46 * zoom, 54 * zoom, 54 * zoom, "#fffbb0aa");

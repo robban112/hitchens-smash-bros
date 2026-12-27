@@ -13,8 +13,19 @@ p.on("pageerror", (e) => {
 try {
   await p.goto(process.argv[2] || "http://127.0.0.1:5183/");
   await p.waitForSelector("#start:enabled");
+  await p.click("#shaman");
+  await p.screenshot({ path: "test-results/sebbe-menu.png" });
   await p.selectOption("#mode", { label: "Träning" });
-  for (const id of ["pal", "bar", "death", "cat", "mage", "rogue", "tank"]) {
+  for (const id of [
+    "shaman",
+    "pal",
+    "bar",
+    "death",
+    "cat",
+    "mage",
+    "rogue",
+    "tank",
+  ]) {
     await p.click("#" + id);
     await p.click("#start");
     await p.waitForSelector("#training");
@@ -32,12 +43,21 @@ try {
     await p.waitForTimeout(1150);
     await p.click("#resetLab");
     await p.uncheck("#boxes");
+    if (id === "shaman") {
+      await p.keyboard.down("s");
+      await p.keyboard.press("k", { delay: 70 });
+      await p.keyboard.up("s");
+      await p.keyboard.down("a");
+      await p.waitForTimeout(1250);
+      await p.keyboard.up("a");
+    }
     await p.keyboard.press("q", { delay: 60 });
-    await p.waitForTimeout(280);
+    await p.waitForTimeout(id === "shaman" ? 495 : 280);
     await p.screenshot({ path: "test-results/lab-" + id + ".png" });
     await p.keyboard.press("Escape");
     await p.click("#back");
     console.log(id, "ok");
+    if (process.argv.includes("--sebbe")) break;
   }
   assert.deepEqual(errors, []);
 } finally {
