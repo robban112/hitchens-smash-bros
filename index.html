@@ -23,28 +23,30 @@
           <h1>Välj din hjälte</h1>
         </div>
         <div class="ratings" id="soloRatings" aria-live="polite"></div>
-        <button class="hero blue" id="rogue">
-          <span>Bobban</span><i>Skurk</i>
-        </button>
-        <button class="hero red" id="tank">
-          <span>Phille</span><i>Krigare</i>
-        </button>
-        <button class="hero violet" id="mage">
-          <span>Bobbo</span><i>Magiker</i>
-        </button>
-        <button class="hero green" id="cat">
-          <span>Thiccel</span><i>Hamnskiftare</i>
-        </button>
-        <button class="hero gold" id="pal">
-          <span>Hitchen</span><i>Paladin</i></button
-        ><button class="hero rose" id="bar">
-          <span>Ralle</span><i>Bartender</i></button
-        ><button class="hero ice" id="death">
-          <span>Erik</span><i>Dödsriddare</i>
-        </button>
-        <button class="hero jade" id="shaman">
-          <span>Sebbe</span><i>Schaman</i>
-        </button>
+        <div id="roster" role="group" aria-label="Välj din hjälte">
+          <button class="hero blue" id="rogue">
+            <span>Bobban</span><i>Skurk</i>
+          </button>
+          <button class="hero red" id="tank">
+            <span>Phille</span><i>Krigare</i>
+          </button>
+          <button class="hero violet" id="mage">
+            <span>Bobbo</span><i>Magiker</i>
+          </button>
+          <button class="hero green" id="cat">
+            <span>Thiccel</span><i>Hamnskiftare</i>
+          </button>
+          <button class="hero gold" id="pal">
+            <span>Hitchen</span><i>Paladin</i></button
+          ><button class="hero rose" id="bar">
+            <span>Ralle</span><i>Bartender</i></button
+          ><button class="hero ice" id="death">
+            <span>Erik</span><i>Dödsriddare</i>
+          </button>
+          <button class="hero jade" id="shaman">
+            <span>Sebbe</span><i>Schaman</i>
+          </button>
+        </div>
         <footer>
           <label
             >Motståndare<select id="opponent">
@@ -155,66 +157,52 @@
           <button>Stäng</button>
         </form>
       </dialog>
-      <dialog id="lobby">
-        <small>ONLINE · PRIVAT SPELRUM</small>
-        <h2>Spela online</h2>
-        <div id="entry">
-          <label
-            >Matchtyp<select id="format">
-              <option value="1">1 mot 1</option>
-              <option value="ffa">1 mot 1 mot 1</option>
-              <option value="2">2 mot 2</option>
-              <option value="3">3 mot 3</option>
-            </select></label
-          >
-          <button id="create">Skapa spelrum</button>
-          <p>eller ange en rumskod</p>
-          <input
-            id="code"
-            maxlength="12"
-            placeholder="Rumskod"
-            aria-label="Rumskod"
-            autocomplete="off"
-          />
-          <button id="join">Anslut</button>
-        </div>
-        <div id="waiting" hidden>
-          <div id="roomSettings">
+      <div id="lobby" hidden>
+        <aside aria-label="Spelrum">
+          <div id="entry">
+            <small>SPELA ONLINE</small>
+            <h2>Privat spelrum</h2>
             <label
-              >Matchtyp
-              <select id="roomFormat"></select
-            ></label>
+              >Matchtyp<select id="format">
+                <option value="1">1 mot 1</option>
+                <option value="ffa">1 mot 1 mot 1</option>
+                <option value="2">2 mot 2</option>
+                <option value="3">3 mot 3</option>
+              </select></label
+            >
+            <button id="create">Skapa spelrum</button>
             <label
-              >Liv
-              <select id="count"></select
-            ></label>
+              >Har du en inbjudan?<input
+                id="code"
+                maxlength="12"
+                placeholder="Rumskod"
+                aria-label="Rumskod"
+                autocomplete="off"
+            /></label>
+            <button id="join">Anslut</button>
+          </div>
+          <div id="waiting" hidden>
+            <small id="population"></small>
             <div id="invite" hidden>
-              <output id="roomCode"></output>
-              <button id="copy">Bjud in</button>
+              <output id="roomCode"></output><button id="copy">Bjud in</button>
             </div>
+            <div id="roomSettings">
+              <label>Matchtyp<select id="roomFormat"></select></label
+              ><label>Liv<select id="count"></select></label>
+            </div>
+            <div id="peer"></div>
+            <div id="connected"></div>
+            <button id="ready" disabled>Redo</button>
+            <button id="retry" hidden>Försök igen</button>
           </div>
-          <div class="selectLayout">
-            <div>
-              <div class="ratings" id="roomRatings" aria-live="polite"></div>
-              <div id="roster" role="group" aria-label="Välj din hjälte"></div>
-              <div class="matchSetup">
-                <div id="peer"></div>
-              </div>
-            </div>
-            <div>
-              <div id="teamPanel" hidden><div id="teams"></div></div>
-              <div id="details" aria-live="polite"></div>
-            </div>
-          </div>
-          <button id="toggleTeams" hidden>Förmågor</button
-          ><button id="ready" disabled>Redo</button>
-          <button id="retry" hidden>Försök igen</button>
+          <p id="status" role="status"></p>
+        </aside>
+        <div id="teamPanel" hidden>
+          <div id="teams" aria-label="Spelarplatser"></div>
         </div>
-        <p id="status" role="status">
-          Dela länken med en vän. Spelet kräver en direktanslutning.
-        </p>
-        <button id="leave">Tillbaka</button>
-      </dialog>
+        <button id="toggleTeams">Förmågor</button>
+        <div id="details" hidden></div>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,6 +1,6 @@
 import { training } from "./training";
 import { rigPose } from "./poses";
-import { capturePortraits, names, showStats } from "./roster";
+import { capturePortraits, names, showStats, showAbilities } from "./roster";
 let portraitsReady = false;
 import { lobby } from "./lobby";
 import { Duel } from "./duel";
@@ -62,13 +62,23 @@ const heroes = Array.from(
 function choose(v: number) {
   chosen = (v + heroes.length) % heroes.length;
   showStats("soloRatings", chosen);
-  heroes.forEach((button, i) => button.classList.toggle("on", i === chosen));
+  showAbilities(chosen);
+  heroes.forEach((button, i) => {
+    button.classList.toggle("on", i === chosen);
+    button.setAttribute("aria-pressed", String(i === chosen));
+  });
 }
 heroes.forEach((b, i) => {
   b.style.left = ((i + 0.5) * 100) / heroes.length + "%";
-  b.onclick = () => choose(i);
+  b.onclick = () => selectHero(i);
 });
 choose(0);
+const lobbyPanel = el("lobby");
+function selectHero(v: number) {
+  if (heroes[0].disabled) return;
+  choose(v);
+  if (!lobbyPanel.hidden) online.sync();
+}
 
 const edges = new Set<string>();
 let jumpPresses = 0,
@@ -200,6 +210,14 @@ const bindings: Record<string, string> = {
 };
 window.onkeydown = (e) => {
   if (document.querySelector("dialog[open]")) return;
+  if (!lobbyPanel.hidden && e.code === "Escape") {
+    if (!e.repeat) online.escape();
+    return;
+  }
+  if (e.target instanceof HTMLInputElement) {
+    if (e.code === "Enter" && e.target.id === "code") el("join").click();
+    return;
+  }
   if (e.code === "Escape" && !e.repeat) {
     if (state === "play") pause();
     else resume();
@@ -212,7 +230,7 @@ window.onkeydown = (e) => {
   ) {
     if (["ArrowLeft", "ArrowRight"].includes(e.code))
       choose(chosen + (e.code === "ArrowLeft" ? -1 : 1));
-    if (e.code === "Enter" && e.target === document.body) play();
+    if (e.code === "Enter" && e.target === document.body) confirmMenu();
   }
   if (state === "play" && bindings[e.code]) {
     if (e.code === "KeyJ" && !e.repeat)
@@ -396,7 +414,24 @@ const originals = await Promise.all(
 const models = Array.from({ length: 6 }, (_, i) =>
   rigs.map((n, j) => model(n, originals[j].scene, i)),
 );
+function confirmMenu() {
+  if (!el("details").hidden) return;
+  if (lobbyPanel.hidden) play();
+  else if (online.room) el("ready").click();
+  else el("create").click();
+}
 const online = lobby(
+  {
+    get selectedIndex() {
+      return chosen;
+    },
+    set selectedIndex(n: number) {
+      choose(n);
+    },
+    set disabled(value: boolean) {
+      heroes.forEach((b) => (b.disabled = value));
+    },
+  },
   (seats, lives) => {
     play();
     training.show(false);
@@ -418,11 +453,15 @@ function draw() {
   for (const root of roots) root.visible = false;
   c.clearRect(0, 0, 1600, 900);
   if (state === "menu") {
+    const compact = !lobbyPanel.hidden && portraitsReady;
     for (let i = 0; i < heroes.length; i++) {
       let x =
         ((i + 0.5) * 1600) / heroes.length + (i === 1 ? 22 : i === 2 ? -7 : 0);
-      oval(c, x, 551, 87, 8, "#130d27aa");
-      models[0][i](x, 540, i === chosen ? 61 : 55, i % 2 ? -1 : 1);
+      const scale = compact ? 0.76 : 1,
+        base = compact ? 483 : 540;
+      x *= scale;
+      oval(c, x, base + 11, 87 * scale, 8, "#130d27aa");
+      models[0][i](x, base, scale * (i === chosen ? 61 : 55), i % 2 ? -1 : 1);
     }
   } else {
     const live = game.fighters.filter((f) => f.lives),
@@ -766,8 +805,8 @@ function loop(ms: number) {
         (p.has("left") && !prevPad.has("left")) ||
         (p.has("right") && !prevPad.has("right"))
       )
-        choose(chosen + (p.has("left") ? -1 : 1));
-      if (p.has("jump") && !prevPad.has("jump")) play();
+        selectHero(chosen + (p.has("left") ? -1 : 1));
+      if (p.has("jump") && !prevPad.has("jump")) confirmMenu();
     }
     if (p.has("pause") && !prevPad.has("pause")) {
       if (state === "play") pause();

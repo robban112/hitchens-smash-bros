@@ -2,15 +2,16 @@ import { Invitation, Room } from "./network";
 import type { Session } from "./duel";
 import type { Seat } from "./game";
 import { resumeSound } from "./audio";
-import { roster, names } from "./roster";
+import { portrait, names } from "./roster";
 const btn = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const field = (id: string) => document.getElementById(id) as HTMLSelectElement;
-const panel = document.getElementById("lobby") as HTMLDialogElement;
+const panel = document.getElementById("lobby") as HTMLDivElement;
 const code = document.getElementById("code") as HTMLInputElement;
 const count = field("count"),
   ready = btn("ready"),
   status = btn("status");
 export function lobby(
+  pick: { selectedIndex: number; disabled: boolean },
   start: (seats: Seat[], lives: number) => void,
   home: () => void,
   packet: (msg: any, index: number) => void,
@@ -24,7 +25,27 @@ export function lobby(
   const deadlines = new Map<number, number>(),
     timers = new Map<number, number>(),
     errors = new Map<number, string>();
-  const pick = roster(sync);
+  function visible(open: boolean) {
+    panel.hidden = !open;
+    document.getElementById("stage")!.classList.toggle("networkMenu", open);
+    btn("online").textContent = open
+      ? room
+        ? "Lämna rum"
+        : "Spela lokalt"
+      : "Spela online";
+    document.querySelector(".top small")!.textContent = open
+      ? "KOLOSSEUM  /  ONLINE"
+      : "KOLOSSEUM  /  DUELL";
+    btn("teamPanel").hidden = !open || !room;
+    pick.disabled = false;
+    abilities = false;
+    showDetails();
+  }
+  function showDetails() {
+    btn("details").hidden = !abilities;
+    btn("toggleTeams").setAttribute("aria-expanded", String(abilities));
+    btn("toggleTeams").textContent = abilities ? "Tillbaka" : "Förmågor";
+  }
   const formatControl = field("roomFormat");
   formatControl.innerHTML = field("format").innerHTML;
   let invitation: Invitation | undefined,
@@ -97,8 +118,7 @@ export function lobby(
     home();
     btn("entry").hidden = true;
     btn("waiting").hidden = false;
-    btn("leave").textContent = "Lämna rum";
-    if (!panel.open) panel.showModal();
+    visible(true);
     refresh();
   }
   function copy(button: HTMLButtonElement) {
@@ -115,21 +135,21 @@ export function lobby(
       .catch(() => (status.textContent = url));
   }
   const seatName = (i: number) =>
-    seats.length === 3
+    seats.length <= 3
       ? "P" + (i + 1)
       : (i % 2 ? "R" : "B") + (Math.floor(i / 2) + 1);
   function teamRows() {
     const list = btn("teams");
     list.replaceChildren();
-    const free = seats.length === 3;
+    const free = seats.length <= 3;
+    const people = btn("connected");
+    people.replaceChildren();
+    btn("population").textContent =
+      "ANSLUTNA · " +
+      seats.filter((s) => s.connected).length +
+      " / " +
+      seats.length;
     for (const team of free ? [0] : [0, 1]) {
-      const heading = document.createElement("h3");
-      heading.textContent = free
-        ? "Alla mot alla"
-        : team
-          ? "Rött lag"
-          : "Blått lag";
-      list.append(heading);
       seats.forEach((s, i) => {
         if (!free && i % 2 !== team) return;
         const row = document.createElement("div");
@@ -137,6 +157,22 @@ export function lobby(
           "seat " + (free ? ["blue", "red", "gold"][i] : team ? "red" : "blue");
         row.dataset.seat = String(i);
         const mine = i === room!.local;
+        if (s.connected || s.cpu) row.append(portrait(s.hero));
+        if (s.connected) {
+          const person = document.createElement("div");
+          person.className = row.className.replace("seat", "person");
+          person.innerHTML =
+            "<span>" +
+            seatName(i) +
+            " · " +
+            (mine ? "Du" : !i ? "Värd" : "Spelare") +
+            "</span><span>" +
+            names[s.hero] +
+            "</span><span>" +
+            (!i || s.ready ? "✓" : "…") +
+            "</span>";
+          people.append(person);
+        }
         function label(value: string) {
           const span = document.createElement("span");
           span.textContent = value;
@@ -156,7 +192,7 @@ export function lobby(
           row.append(el);
         }
         label(seatName(i));
-        if (room!.host && i && !s.connected) {
+        if (room!.host && i && !s.connected && seats.length > 2) {
           select("spelartyp", ["Spelare", "Dator"], +s.cpu, (v) => {
             s.cpu = !!v;
             errors.delete(i);
@@ -234,14 +270,7 @@ export function lobby(
     for (const option of formatControl.options)
       option.disabled =
         capacity(option.value) < seats.filter((s) => s.connected).length;
-    btn("teamPanel").hidden = !team || abilities;
-    btn("details").hidden = team && !abilities;
-    btn("toggleTeams").hidden = !team;
-    btn("toggleTeams").textContent = abilities
-      ? seats.length === 3
-        ? "Visa spelare"
-        : "Visa lag"
-      : "Förmågor";
+    showDetails();
     invitation?.update(room.links, (error) => {
       if (error) {
         status.textContent = "Kunde inte skapa länken. Försök igen.";
@@ -255,18 +284,21 @@ export function lobby(
     btn("roomCode").textContent = invitation?.code || "";
     btn("retry").hidden = (team && host) || !errors.size;
     const peer = seats[host ? 1 : 0];
-    btn("peer").textContent = team
-      ? (seats.length === 3
-          ? "1 mot 1 mot 1"
-          : seats.length / 2 + " mot " + seats.length / 2) +
-        " · Du är " +
-        seatName(room.local)
-      : peer?.connected
-        ? "Motståndare: " +
-          names[peer.hero] +
-          (host && peer.ready ? " • Redo" : "")
-        : "";
-    if (team) teamRows();
+    btn("peer").textContent =
+      room.local < 0
+        ? "Ansluter …"
+        : team
+          ? (seats.length === 3
+              ? "Alla mot alla"
+              : seats.length / 2 + " mot " + seats.length / 2) +
+            " · Du är " +
+            seatName(room.local)
+          : peer?.connected
+            ? "Motståndare: " +
+              names[peer.hero] +
+              (host && peer.ready ? " • Redo" : "")
+            : "";
+    teamRows();
     status.textContent = waitingForHost
       ? "Väntar på att värden återvänder till lobbyn."
       : (errors.values().next().value ??
@@ -294,20 +326,25 @@ export function lobby(
     if (room.host) {
       seats[0].hero = pick.selectedIndex;
       for (const i of room.links.keys()) sendState(i);
-    } else
+    } else {
+      if (room.local > 0) {
+        seats[room.local].hero = pick.selectedIndex;
+        seats[room.local].ready = locked;
+      }
       room.send({
         type: "pick",
         revision,
         hero: pick.selectedIndex,
         ready: locked,
       });
+    }
     refresh();
   }
   function begin() {
     if (!room) return;
     if (room.host) for (const i of room.links.keys()) sendState(i, "start");
     active = true;
-    panel.close();
+    visible(false);
     start(
       seats.map((s) => ({ ...s })),
       +count.value,
@@ -470,7 +507,7 @@ export function lobby(
     room?.links.forEach((l) => l.close());
     room = undefined;
     reset();
-    panel.close();
+    visible(false);
     home();
     history.replaceState(null, "", location.pathname);
   }
@@ -495,26 +532,24 @@ export function lobby(
   function menu() {
     btn("entry").hidden = false;
     btn("waiting").hidden = true;
-    btn("leave").textContent = "Tillbaka";
-    pick.selectedIndex = Array.from(
-      document.querySelectorAll(".hero"),
-    ).findIndex((e) => e.classList.contains("on"));
+
     count.value = field("stocks").value;
     status.textContent =
       "Du kan ändra matchtyp i rummet. Bjud in vänner med samma länk.";
-    panel.showModal();
+    visible(true);
   }
   btn("online").disabled = false;
-  btn("online").onclick = menu;
+  btn("online").onclick = () => (panel.hidden ? menu() : leave());
   btn("create").onclick = () => enter(true);
   btn("join").onclick = () => enter(false);
   btn("retry").onclick = () =>
     room!.host && !errors.size ? refresh() : connect(room!.host ? 1 : 0);
-  btn("leave").onclick = leave;
-  panel.oncancel = (e) => {
-    e.preventDefault();
-    leave();
-  };
+  function escape() {
+    if (abilities) {
+      abilities = false;
+      showDetails();
+    } else if (!room) leave();
+  }
   count.onchange = changed;
   ready.onclick = () => {
     resumeSound();
@@ -526,7 +561,7 @@ export function lobby(
   };
   btn("toggleTeams").onclick = () => {
     abilities = !abilities;
-    refresh();
+    showDetails();
   };
   btn("copy").onclick = () => copy(btn("copy"));
   const invite = location.hash.match(/^#rum=([A-F0-9]{12})$/i);
@@ -549,5 +584,7 @@ export function lobby(
     },
     back,
     leave,
+    escape,
+    sync,
   };
 }

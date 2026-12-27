@@ -221,87 +221,45 @@ const champions = [
   },
 ];
 export const names = champions.map((h) => h.name);
-const portraits: HTMLCanvasElement[] = [];
-export function roster(onSelect: () => void) {
-  const grid = document.getElementById("roster")!;
+const portraits = champions.map(() => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 240;
+  return canvas;
+});
+export function portrait(index: number) {
+  const result = portraits[index].cloneNode() as HTMLCanvasElement;
+  result.getContext("2d")!.drawImage(portraits[index], 0, 0);
+  result.setAttribute("aria-hidden", "true");
+  return result;
+}
+export function showAbilities(i: number) {
   const detail = document.getElementById("details")!;
-  let selected = 0;
-  const cards = champions.map((h, i) => {
-    const btn = document.createElement("button");
-    btn.className =
-      "champion " +
-      ["blue", "red", "violet", "green", "gold", "rose", "ice", "jade"][i];
-    btn.innerHTML =
-      '<canvas width="440" height="440" aria-hidden="true"></canvas><span>' +
-      h.name +
-      "</span><small>" +
-      h.role +
-      "</small>";
-    portraits.push(btn.querySelector("canvas")!);
-    btn.onclick = () => {
-      select(i);
-      onSelect();
-    };
-    btn.onkeydown = (e) => {
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-        e.preventDefault();
-        const next =
-          cards[
-            (i + (e.key === "ArrowRight" ? 1 : -1) + cards.length) %
-              cards.length
-          ];
-        next.focus();
-        next.click();
-      }
-    };
-    grid.append(btn);
-    return btn;
-  });
-  function select(i: number) {
-    showStats("roomRatings", i);
-    selected = i;
-    cards.forEach((card, j) =>
-      card.setAttribute("aria-pressed", String(i === j)),
-    );
-    const h = champions[i];
-    detail.innerHTML =
-      "<h3>" +
-      h.name +
-      "</h3><div>" +
-      h.style +
-      "</div>" +
-      h.moves
-        .map(
-          ([key, title, desc]) =>
-            '<div class="ability"><kbd>' +
-            key +
-            "</kbd><span><b>" +
-            title +
-            (key === "Q" ? " · Ultimat vid 100 %" : "") +
-            "</b>" +
-            desc +
-            "</span></div>",
-        )
-        .join("");
-  }
-  select(0);
-  return {
-    get selectedIndex() {
-      return selected;
-    },
-    set selectedIndex(n: number) {
-      select(n);
-    },
-    set disabled(v: boolean) {
-      cards.forEach((card) => (card.disabled = v));
-    },
-  };
+  const h = champions[i];
+  detail.innerHTML =
+    "<h3>" +
+    h.name +
+    "</h3><div>" +
+    h.style +
+    "</div>" +
+    h.moves
+      .map(
+        ([key, title, desc]) =>
+          '<div class="ability"><kbd>' +
+          key +
+          "</kbd><span><b>" +
+          title +
+          (key === "Q" ? " · Ultimat vid 100 %" : "") +
+          "</b>" +
+          desc +
+          "</span></div>",
+      )
+      .join("");
 }
 // Copy only the 3D layer immediately after rendering the fighter previews.
 export function capturePortraits(source: HTMLCanvasElement) {
   portraits.forEach((canvas, i) => {
     const c = canvas.getContext("2d")!;
-    c.clearRect(0, 0, 440, 440);
+    c.clearRect(0, 0, 240, 240);
     c.drawImage(
       source,
       ((i + 0.5) * 1600) / names.length - 100,
@@ -310,8 +268,8 @@ export function capturePortraits(source: HTMLCanvasElement) {
       200,
       0,
       0,
-      440,
-      440,
+      240,
+      240,
     );
   });
 }

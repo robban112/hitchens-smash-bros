@@ -40,7 +40,7 @@ try {
       players.push(p);
       await p.click("#join");
       await p.waitForSelector("#ready:enabled");
-      assert.match(await p.innerText("#teams"), /Alla mot alla/i);
+      assert.match(await p.innerText("#peer"), /Alla mot alla/i);
       await p.click("#ready");
     }
     await host.click("#ready");
@@ -96,6 +96,21 @@ try {
       await guest.click("#ready");
     }
     await host.waitForSelector("#ready:enabled");
+    const layout = await host
+      .locator(".seat")
+      .evaluateAll((cards) =>
+        cards.map((c) => c.getBoundingClientRect().toJSON()),
+      );
+    assert.equal(layout.length, size * 2);
+    assert.ok(
+      layout.every(
+        (c, i) =>
+          c.top === layout[0].top &&
+          c.left >= 0 &&
+          c.right <= 1088 &&
+          (!i || layout[i - 1].right < c.left),
+      ),
+    );
     await host.screenshot({ path: "test-results/team" + size + ".png" });
     for (const p of players)
       await p.evaluate(() => {

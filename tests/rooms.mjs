@@ -21,6 +21,7 @@ async function open(code = "") {
     assert.ok(await p.isDisabled("#roomFormat"));
   } else {
     await p.click("#online");
+    await p.screenshot({ path: "test-results/entry.png" });
     await p.click("#create");
     await p.waitForSelector("#invite:visible");
   }
@@ -30,21 +31,28 @@ try {
   const h = await open(),
     code = await h.innerText("#roomCode"),
     g = await open(code);
+  assert.equal(await g.locator("dialog[open]").count(), 0);
+  assert.ok(await g.isVisible("#menu"));
   await g.locator("#roster button").nth(2).click();
-  assert.equal(await g.locator("#roomRatings meter").count(), 5);
+  await h.waitForFunction(() =>
+    document.querySelector("#connected").textContent.includes("Bobbo"),
+  );
+  assert.equal(await g.locator("#soloRatings meter").count(), 5);
   assert.equal(
-    await g.locator("#roomRatings meter").first().getAttribute("value"),
+    await g.locator("#soloRatings meter").first().getAttribute("value"),
     "5",
   );
   await g.locator("#roster button").nth(7).click();
+  await g.click("#toggleTeams");
   assert.match(await g.innerText("#details"), /Åsktotem/);
   await g.screenshot({ path: "test-results/sebbe-room.png" });
+  await g.click("#toggleTeams");
   await g.click("#ready");
   await h.waitForSelector("#ready:enabled");
   await h.selectOption("#roomFormat", "2");
-  await g.waitForSelector(".seat");
+  await g.waitForSelector('.seat[data-seat="3"]');
   assert.equal(await g.innerText("#ready"), "Redo");
-  assert.match(await h.innerText('[data-seat="1"]'), /Sebbe/);
+  assert.match(await h.innerText('[data-seat="1"]'), /Sebbe/i);
   await h.getByLabel("R1 plats").selectOption({ index: 1 });
   await g.waitForFunction(() =>
     document.querySelector("#peer").textContent.includes("B2"),
@@ -56,6 +64,10 @@ try {
   const third = await open(code);
   assert.equal(await third.inputValue("#count"), "5");
   assert.ok(await h.locator('#roomFormat option[value="1"]').isDisabled());
+  await h.waitForFunction(
+    () => document.querySelectorAll("#connected .person").length === 3,
+  );
+  assert.equal(await h.locator("#teams canvas").count(), 4);
   await h.screenshot({ path: "test-results/room.png" });
   for (const mode of ["3", "ffa"]) {
     await h.selectOption("#roomFormat", mode);

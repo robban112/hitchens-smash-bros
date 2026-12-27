@@ -39,7 +39,7 @@ try {
   await b.click("#join");
   await b.waitForSelector("#ready:enabled");
   await b.locator("#roster button").nth(1).click();
-  assert.match(await b.innerText("#details"), /Magtackling/);
+  assert.match(await b.textContent("#details"), /Magtackling/);
   await b.screenshot({ path: "test-results/phille.png" });
   await b.click("#ready");
   await a.waitForSelector("#ready:enabled");
@@ -48,7 +48,7 @@ try {
   assert.equal(await b.locator("#roster button:disabled").count(), 8);
   await a.screenshot({ path: "test-results/lobby.png" });
   await a.click("#ready");
-  await b.waitForSelector("#lobby:not([open])", { state: "attached" });
+  await b.waitForSelector("#lobby", { state: "hidden" });
   console.log("Direct connection, character and life settings OK");
   await a.evaluate(() => {
     const ctx = document.querySelector("#effects").getContext("2d");
@@ -84,7 +84,7 @@ try {
     document.querySelector("#peer").textContent.includes("Thiccel"),
   );
   await b.screenshot({ path: "test-results/thiccel.png" });
-  assert.match(await b.innerText("#details"), /Byt form/);
+  assert.match(await b.textContent("#details"), /Byt form/);
   await b.click("#ready");
   await a.click("#ready");
   await b.waitForSelector("#lobby", { state: "hidden" });

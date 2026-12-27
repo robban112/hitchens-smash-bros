@@ -273,48 +273,6 @@ strong {
 #online {
   margin-right: 0.5cqw;
 }
-#lobby {
-  width: 37cqw;
-}
-#lobby h2 {
-  margin: 0.5cqw 0 1.5cqw;
-}
-#lobby p {
-  text-align: center;
-  color: #e4def7;
-}
-#lobby button:disabled {
-  opacity: 0.52;
-  cursor: default;
-}
-#code,
-#roomCode {
-  font: 800 1.35cqw monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #fff;
-}
-#code {
-  background: #0e0c21;
-  padding: 0.72cqw;
-  width: 17cqw;
-  border: 1px solid #8381a8;
-  border-radius: 0.6cqw;
-}
-#peer {
-  margin: 1cqw 0;
-  color: #7af7ff;
-}
-#lobby select {
-  pointer-events: auto;
-}
-#lobby button {
-  margin: 0.3cqw;
-}
-#lobby input::placeholder {
-  font-size: 1cqw;
-}
-
 #items:not([hidden]) {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -350,118 +308,6 @@ strong {
 dialog h2 {
   font-weight: 400;
   letter-spacing: 0.025em;
-}
-#lobby:has(#waiting:not([hidden])) {
-  width: 86cqw;
-  max-width: 90cqw;
-  padding: 1.6cqw 2cqw;
-  text-align: left;
-  background: linear-gradient(130deg, #302657, #17142e 60%);
-}
-#lobby:has(#waiting:not([hidden])) > h2 {
-  display: none;
-}
-#roomSettings,
-#invite {
-  display: flex;
-  align-items: center;
-  gap: 1cqw;
-}
-#roomSettings {
-  margin-top: 0.45cqw;
-  font-size: 1.15cqw;
-}
-#roomSettings label {
-  display: flex;
-  align-items: center;
-  gap: 0.55cqw;
-}
-#roomSettings select {
-  width: auto;
-  font-size: 1.15cqw;
-  padding: 0.45cqw;
-}
-#invite {
-  margin-left: auto;
-}
-#invite[hidden] {
-  display: none;
-}
-#lobby #invite button {
-  font-size: 1.15cqw;
-  padding: 0.6cqw 1cqw;
-}
-#lobby #peer {
-  margin: 0.3cqw 0;
-}
-#lobby .selectLayout {
-  margin-top: 0.6cqw;
-}
-.selectLayout {
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  gap: 2cqw;
-  margin: 1.4cqw 0 1cqw;
-}
-#roster {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1cqw;
-}
-#roster button.champion {
-  position: relative;
-  left: auto;
-  margin: 0;
-  padding: 0 0 1cqw;
-  overflow: hidden;
-  background: radial-gradient(
-    ellipse at 50% 40%,
-    var(--t),
-    var(--fill) 48%,
-    #100e23 80%
-  );
-  border: 0.28cqw solid #706992;
-  opacity: 1;
-}
-#roster canvas {
-  position: static;
-  width: 100%;
-  height: auto;
-  display: block;
-}
-.champion span {
-  display: block;
-  font:
-    italic 2.2cqw Impact,
-    sans-serif;
-  text-transform: uppercase;
-}
-.champion small {
-  color: var(--t);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-}
-#roster button[aria-pressed="true"] {
-  border-color: #ffcf45;
-  box-shadow: 0 0 1.2cqw #ffcf453d;
-}
-.champion[aria-pressed="true"]::after {
-  content: "✓";
-  position: absolute;
-  right: 0;
-  top: 0;
-  background: #ffcf45;
-  color: #1b1431;
-  padding: 0.2cqw 0.65cqw;
-  border-bottom-left-radius: 1cqw;
-  font-size: 1.6cqw;
-}
-.matchSetup {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 1cqw;
-  font-size: 1.15cqw;
 }
 #details {
   background: #100d23aa;
@@ -505,17 +351,6 @@ dialog h2 {
   box-shadow: 0 0.2cqw #575080;
   color: white;
 }
-#waiting #ready {
-  float: right;
-  min-width: 16cqw;
-}
-#waiting:not([hidden]) + #status {
-  position: absolute;
-  bottom: 1.8cqw;
-  left: 15cqw;
-  right: 20cqw;
-}
-
 .hero {
   width: 21%;
   bottom: 21%;
@@ -536,88 +371,6 @@ dialog h2 {
   --t: #6bffca;
   --fill: #09705b;
 }
-#roster {
-  gap: 0.65cqw;
-}
-#roster button.champion {
-  padding-bottom: 0.3cqw;
-}
-#roster canvas {
-  width: 10.4cqw;
-  margin: auto;
-}
-.champion span {
-  font-size: 1.55cqw;
-}
-.champion small {
-  font-size: 0.77cqw;
-}
-#lobby .selectLayout h2 {
-  margin: 0 0 0.6cqw;
-}
-.matchSetup {
-  margin-top: 0.25cqw;
-}
-
-#details .ability {
-  margin-top: 0.39cqw;
-  padding-top: 0.39cqw;
-}
-
-#format {
-  width: 15cqw;
-  margin: 0.6cqw auto;
-}
-#teams {
-  background: #100d23aa;
-  border-radius: 1cqw;
-  padding: 1cqw;
-}
-#teams h3 {
-  margin: 0.5cqw;
-  color: #64e5ff;
-  font:
-    italic 1.7cqw Impact,
-    sans-serif;
-  text-transform: uppercase;
-}
-#teams h3:nth-of-type(2) {
-  color: #ff896c;
-  margin-top: 1.2cqw;
-}
-.seat {
-  display: grid;
-  grid-template-columns: 3cqw 1fr 1.35fr 1.1fr;
-  gap: 0.45cqw;
-  align-items: center;
-  padding: 0.5cqw 0.65cqw;
-  background: #272443;
-  border-radius: 0.45cqw;
-  margin: 0.38cqw 0;
-  font-size: 1.06cqw;
-  border-left: 0.3cqw solid var(--t);
-}
-.seat span:first-child,
-.seat span:last-child {
-  color: var(--t);
-}
-#teams select,
-#teams button {
-  min-width: 0;
-  margin: 0;
-  padding: 0.48cqw 0.35cqw;
-  font-size: 1cqw;
-  border-radius: 0.4cqw;
-}
-#teams button {
-  color: #ffdc75;
-}
-#toggleTeams {
-  position: absolute;
-  top: 0.45cqw;
-  right: 2cqw;
-}
-
 #controls p {
   margin: 0.72cqw 0;
 }
@@ -653,23 +406,6 @@ dialog h2 {
   transform: translateX(-50%);
   white-space: nowrap;
 }
-#roster {
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.45cqw;
-}
-#roster canvas {
-  width: 6.25cqw;
-}
-#roster .champion span {
-  font-size: 1.32cqw;
-}
-#roster .champion small {
-  display: none;
-}
-#roster .champion:nth-last-child(-n + 2) {
-  transform: translateX(51.5%);
-}
-
 #training:not([hidden]) {
   position: absolute;
   bottom: 0;
@@ -772,18 +508,284 @@ main:has(#overlay:not([hidden])) #training {
 .ratings meter::-moz-meter-bar {
   background: #ffcf47;
 }
-#roomRatings {
-  padding: 0.52cqw 0.65cqw;
-  gap: 0.75cqw;
-  margin-bottom: 0.6cqw;
-  border-radius: 0.65cqw;
+
+.networkMenu #menu {
+  width: 76%;
 }
-#roomRatings div {
-  font-size: 0.87cqw;
+.networkMenu footer {
+  display: none;
 }
-#roomRatings .score {
-  font-size: 1.15cqw;
+.networkMenu .top {
+  top: 9%;
 }
-#roomRatings meter {
-  height: 0.34cqw;
+.networkMenu h1 {
+  font-size: 4cqw;
+}
+.networkMenu #soloRatings {
+  width: 87%;
+  left: 6.5%;
+  top: 22%;
+}
+.networkMenu #menu .hero {
+  bottom: 30%;
+  padding: 0.4cqw 0.1cqw;
+}
+.networkMenu #menu .hero span {
+  font-size: 1.55cqw;
+}
+.networkMenu #menu .hero i {
+  font-size: 0.77cqw;
+}
+.networkMenu #menu .hero.on:before {
+  font-size: 0.7cqw;
+  top: -1.6cqw;
+}
+.networkMenu #online {
+  color: white;
+  background: #2c2445;
+}
+#lobby {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#lobby aside,
+#details,
+#toggleTeams,
+#teamPanel {
+  position: absolute;
+  pointer-events: auto;
+}
+#lobby aside,
+#details {
+  right: 1.1%;
+  width: 22.5%;
+  top: 11%;
+  bottom: 26%;
+  padding: 1.25cqw;
+  background: linear-gradient(145deg, #2b2349fa, #15132bfc);
+  border: 1px solid #ffffff36;
+  border-radius: 1cqw;
+  box-shadow: 0 0.6cqw 2cqw #11082144;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#lobby aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+#lobby h2 {
+  margin: 0.35cqw 0 1.3cqw;
+  font-size: 2.3cqw;
+}
+#entry label {
+  display: block;
+  width: 100%;
+  margin-top: 1.1cqw;
+}
+#code {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  letter-spacing: 0.1em;
+  background: #100e26;
+  color: white;
+  border: 1px solid #ffffff44;
+  border-radius: 0.6cqw;
+  text-transform: uppercase;
+  margin-top: 0.4cqw;
+  padding: 0.7cqw;
+  font: 700 1.2cqw monospace;
+}
+#ready,
+#create,
+#join {
+  display: block;
+  width: 100%;
+  margin-top: 0.9cqw;
+  padding: 0.8cqw;
+  font-size: 1.27cqw;
+}
+#join,
+#copy {
+  background: #463c69;
+  color: white;
+}
+#lobby button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#lobby select {
+  padding: 0.56cqw;
+  font-size: 1.06cqw;
+}
+#lobby select:disabled {
+  opacity: 1;
+  color: #dfdcfd;
+}
+#roomSettings {
+  display: grid;
+  grid-template-columns: 1fr 30%;
+  gap: 0.6cqw;
+  margin-top: 0.8cqw;
+}
+#roomSettings label {
+  width: auto;
+}
+#invite:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.7cqw;
+}
+#roomCode {
+  font: 800 1.24cqw monospace;
+  letter-spacing: 0.05em;
+}
+#copy {
+  padding: 0.5cqw 0.7cqw;
+}
+#peer,
+#status {
+  font-size: 1cqw;
+  color: #e5e0fc;
+  margin: 0.65cqw 0;
+  overflow-wrap: anywhere;
+}
+#peer {
+  color: #ffd565;
+}
+#connected .person {
+  display: grid;
+  grid-template-columns: 1fr 40% 1.4cqw;
+  border-top: 1px solid #ffffff1a;
+  align-items: center;
+  font-size: 1cqw;
+  line-height: 2cqw;
+}
+.person span:first-child,
+.person span:last-child {
+  color: var(--t);
+}
+#toggleTeams {
+  left: 3cqw;
+  top: 11%;
+  font-size: 1cqw;
+}
+#details {
+  font-size: 1cqw;
+}
+#details .ability {
+  grid-template-columns: 4cqw 1fr;
+  gap: 0.7cqw;
+}
+#teamPanel {
+  inset: auto 0 0;
+  height: 25%;
+  display: grid;
+  align-items: center;
+  background: linear-gradient(0deg, #100e24 40%, #181331ee);
+  border-top: 1px solid #ffffff33;
+}
+#teamPanel[hidden] {
+  display: none;
+}
+#teams {
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.85cqw;
+  padding: 0 1cqw;
+}
+.seat {
+  width: 22cqw;
+  left: auto;
+  min-width: 0;
+  height: 11.5cqw;
+  position: relative;
+  display: grid;
+  grid-template-columns: 43% 57%;
+  grid-template-rows: 1fr 1fr 1fr;
+  align-items: center;
+  background: linear-gradient(110deg, var(--fill), #211b39 54%);
+  border-radius: 0.9cqw;
+  border: 1px solid #ffffff30;
+  border-top: 0.32cqw solid var(--t);
+  padding: 0.5cqw;
+  font-size: 1.08cqw;
+}
+.seat canvas {
+  position: absolute;
+  inset: auto auto 0.5cqw 0;
+  width: 43%;
+  height: auto;
+}
+.seat span:first-of-type {
+  position: absolute;
+  top: 0.3cqw;
+  left: 0.4cqw;
+  padding: 0.13cqw 0.48cqw;
+  border-radius: 0.35cqw;
+  background: #14112c;
+  z-index: 1;
+  color: var(--t);
+  text-align: center;
+}
+.seat span:not(:first-of-type),
+.seat select,
+.seat button {
+  grid-column: 2;
+}
+.seat span:nth-last-child(2) {
+  font:
+    italic 1.65cqw Impact,
+    sans-serif;
+  text-transform: uppercase;
+}
+.seat span:last-child {
+  color: var(--t);
+}
+#teams select,
+#teams button {
+  min-width: 0;
+  margin: 0;
+  padding: 0.4cqw 0.2cqw;
+  font-size: 0.95cqw;
+}
+.seat:not(:has(canvas))::before {
+  content: "+";
+  position: absolute;
+  left: 15%;
+  top: 19%;
+  font-size: 3cqw;
+  color: var(--t);
+}
+.networkMenu:has(#entry:not([hidden])) #menu .hero {
+  bottom: 28%;
+}
+.networkMenu:has(#entry:not([hidden])) #lobby aside {
+  bottom: 17%;
+}
+
+#teams:has(.seat:nth-child(5)) canvas {
+  bottom: 1.75cqw;
+  width: 45%;
+}
+#teams:has(.seat:nth-child(5)) .seat span:nth-last-child(2) {
+  font-size: 1.36cqw;
+}
+.networkMenu #menu .hero:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+#lobby:has(#details:not([hidden])) aside {
+  visibility: hidden;
+}
+#lobby #details {
+  background: #191630;
+}
+#entry h2 {
+  font-weight: 400;
 }
