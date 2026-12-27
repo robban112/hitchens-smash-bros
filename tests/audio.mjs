@@ -39,6 +39,18 @@ try {
     { timeout: 10000 },
   );
   await page.evaluate(() => window.rec.start());
+  await page.keyboard.down("j");
+  await page.keyboard.press("k");
+  await page.keyboard.up("j");
+  await page.waitForTimeout(720);
+  await page.keyboard.press("j");
+  await page.waitForTimeout(235);
+  await page.keyboard.press("j");
+  await page.waitForTimeout(235);
+  await page.keyboard.down("d");
+  await page.keyboard.press("j");
+  await page.keyboard.up("d");
+  await page.waitForTimeout(650);
   await page.keyboard.down("KeyD");
   await page.waitForTimeout(460);
   await page.keyboard.up("KeyD");

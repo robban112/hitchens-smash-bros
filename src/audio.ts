@@ -154,6 +154,21 @@ export function cue(f: Fighter, kind: string) {
       sample("magic", 0.52, f.hero === 2 ? 0.76 : 1.55, p);
       break;
     case "swing": {
+      if (f.action === "wheel") {
+        for (let i = 0; i < 3; i++)
+          sample("sword", 0.33, 1.52 - 0.26 * i, p, i * 0.082);
+        sample("magic", 0.24, 0.72, p);
+        break;
+      }
+      if (f.action === "dropkick") {
+        sample("axe", 0.41, 0.84, p);
+        break;
+      }
+      if (f.hero === 0 && f.action === "hit" && f.lightIndex < 2) {
+        sample("sword", 0.39, f.lightIndex ? 1.08 : 1.75, p);
+        if (f.lightIndex) sample("sword", 0.19, 1.57, p, 0.045);
+        break;
+      }
       if (f.hero === 7) {
         sample("magic", 0.46, f.action === "heavy" ? 0.45 : 0.88, p);
         sample("impact", 0.23, 0.7, p, 0.06);
@@ -180,6 +195,24 @@ export function cue(f: Fighter, kind: string) {
     }
     case "hit":
     case "smash": {
+      if (f.action === "dropkick") {
+        sample("impact", 1, 0.57, p);
+        sample("guard", 0.55, 1.42, p, 0.012);
+        sample("blast", 0.52, 0.88, p, 0.024);
+        accent();
+        break;
+      }
+      if (f.action === "wheel") {
+        sample("impact", 0.69, 0.97, p);
+        sample("sword", 0.47, 1.81, p);
+        sample("guard", 0.4, 1.46, p, 0.032);
+        break;
+      }
+      if (f.hero === 0 && f.action === "hit" && f.lightIndex < 2) {
+        sample("impact", 0.72, f.lightIndex ? 0.97 : 1.57, p);
+        sample("guard", 0.28, f.lightIndex ? 1.65 : 1.16, p);
+        break;
+      }
       const hard = kind === "smash";
       sample(
         "impact",
