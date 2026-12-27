@@ -25,7 +25,7 @@ import {
   type Fighter,
 } from "./game";
 import { drawDrop, drawBarrel, icons, showGuide } from "./pickups";
-import { animateLight } from "./weapon";
+import { animateLight, animateSpring } from "./weapon";
 import { arena, fx as c, bg, rect, text, oval, platform } from "./arena";
 const el = (s: string) => document.getElementById(s)!;
 const dialog = document.querySelector("dialog")!;
@@ -439,6 +439,10 @@ function model(name: string, original: T.Object3D, alternate: number) {
     get("Weapon").visible = !alt;
     get("Alt").visible = !!alt;
     get("Back").rotation.z = -0.5 - walk;
+    for (const id of ["L", "R"]) {
+      get(id).rotation.z = 0;
+      get(id).scale.y = 1;
+    }
     get("L").rotation.x = walk;
     get("R").rotation.x = -walk;
     get("Head").rotation.y = 0.06 * Math.sin(clock * 3);
@@ -471,6 +475,7 @@ function model(name: string, original: T.Object3D, alternate: number) {
       get("Back").rotation.z = -get("Arm").rotation.z;
     }
     rig.pose(f, clock, walk);
+    if (f) animateSpring(obj, get, f);
     if (f?.shiftFx)
       obj.scale.multiplyScalar(1 - 0.38 * Math.sin((f.shiftFx * Math.PI) / 12));
     obj.visible =

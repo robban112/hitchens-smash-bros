@@ -230,8 +230,8 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
       if (rogue) {
         if (!heavy) {
           if (index === 1) {
-            back.rotation.z = -1.7 * swing;
-            second.rotation.z = 2.7 * pull - 1.6 * swing;
+            left.rotation.z = -0.75 * swing;
+            second.rotation.z = 1.65 + swing;
           }
           if (index === 2) {
             back.position.x += 1.05 * swing;

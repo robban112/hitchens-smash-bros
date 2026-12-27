@@ -1,6 +1,6 @@
 import { Vector3, type Object3D } from "three";
 import { fx as c } from "./arena";
-import { lightMoves, type Fighter } from "./game";
+import { lightMoves, springMove, type Fighter } from "./game";
 
 // Angles in radians for the windup, contact and follow-through.
 // Shoulder position and wrist rotation are independent so the cutting edge
@@ -33,7 +33,8 @@ export function animateLight(
   const contact = move.wind - 1;
   const finish = contact + (f.big ? 7 : 5);
   const spin = m === "spin";
-  const center = obj.position.x;
+  const center = obj.position.x,
+    baseY = obj.position.y;
   function pose(frame: number) {
     const pull = clamp((frame + 1) / (contact + 1));
     const sweep = clamp((frame - contact) / (finish - contact));
@@ -45,7 +46,14 @@ export function animateLight(
       frame < contact
         ? mix(start, impact, pull ** 3)
         : mix(impact, end, 1 - (1 - sweep) ** 2);
-    const tilt = m === "lift" ? -0.15 : m === "chop" ? 0.6 : 0.27;
+    const tilt =
+      !f.big && f.lightIndex === 0
+        ? 0.52
+        : m === "lift"
+          ? -0.15
+          : m === "chop"
+            ? 0.6
+            : 0.27;
     obj.rotation.z = dir * ((1 - pull) * 0.23 - tilt * extension);
     obj.rotation.y = dir * (0.25 + (spin ? 2 * Math.PI * pull : 0));
     arm.position.copy(origin);
@@ -63,6 +71,18 @@ export function animateLight(
       get("Back").rotation.z = 1.5 * extension;
       get("Second").rotation.z =
         angle - get("Back").rotation.z - obj.rotation.z * dir;
+    }
+    if (!f.big && f.lightIndex === 0) {
+      obj.position.y = baseY - 0.22 * obj.scale.y * extension;
+      get("Head").rotation.z = 0.34 * extension;
+      get("L").rotation.z = -0.85 * extension;
+      get("R").rotation.z = 0.68 * extension;
+    }
+    if (!f.big && m === "lift") {
+      obj.position.y =
+        baseY + obj.scale.y * (0.24 * sweep - 0.27 * (1 - sweep)) * (1 - rest);
+      get("R").rotation.z = 1.27 * sweep * (1 - rest);
+      arm.position.y += 0.36 * sweep * (1 - rest);
     }
     get("Head").rotation.x = extension * 0.13;
     get("L").rotation.x = -extension * 0.66;
@@ -91,7 +111,8 @@ export function animateLight(
     c.save();
     c.globalAlpha = 0.78 * clamp((finish + 4 - elapsed) / 4);
     c.shadowBlur = 9;
-    c.shadowColor = c.fillStyle = f.big ? "#ff8b23" : "#2aeaff";
+    c.shadowColor = c.fillStyle =
+      f.big || f.lightIndex < 2 ? "#ff8b23" : "#2aeaff";
     c.beginPath();
     for (const p of [...outer, ...inner.reverse()]) c.lineTo(...p);
     c.fill();
@@ -106,5 +127,49 @@ export function animateLight(
   if (reverse) {
     arm.rotation.z = -0.22;
     blade.rotation.z = -0.42;
+  }
+}
+
+// Rotate around the airborne centre of mass rather than the rig's foot origin.
+export function animateSpring(
+  obj: Object3D,
+  get: (id: string) => Object3D,
+  f: Fighter,
+) {
+  const move = springMove(f.action);
+  if (!move || !f.anim) return;
+  const frame = move.duration - f.anim;
+  const ease = (v: number) => clamp(v) ** 2 * (3 - 2 * clamp(v));
+  const wind = ease(frame / 4),
+    rest = ease(f.anim / 10);
+  const extend = wind * rest,
+    coil = Math.sin(Math.PI * clamp((frame + 1) / 5));
+  const wheel = f.action === "wheel";
+  const angle = wheel ? -2 * Math.PI * ease((frame - 2) / 23) : 1.24 * extend;
+  const radius = obj.scale.y * 1.14;
+  obj.rotation.y = f.dir * 0.1;
+  obj.rotation.z = f.dir * angle;
+  obj.position.x += f.dir * radius * Math.sin(angle);
+  obj.position.y += radius * (1 - Math.cos(angle)) - 0.32 * obj.scale.y * coil;
+  get("Head").rotation.z = wheel ? -0.46 * extend : -0.95 * extend;
+  get("Spine").rotation.z = wheel ? -0.36 * extend : 0.15 * extend;
+  for (const s of [-1, 1]) {
+    const leg = get(s === 1 ? "R" : "L"),
+      knee = get(s === 1 ? "RKnee" : "LKnee");
+    leg.rotation.x = 0;
+    leg.rotation.z =
+      coil * s * 0.91 + (wheel ? 1.52 + s * 0.44 : 0.34 + s * 0.24) * extend;
+    knee.rotation.z = -(wheel ? 1.46 : 0.12) * extend;
+    leg.scale.y = 1 + (wheel ? 0 : 0.48) * extend;
+    const arm = get(s === 1 ? "Arm" : "Back"),
+      blade = get(s === 1 ? "Weapon" : "Second");
+    arm.rotation.z = wheel ? s * 1.04 * extend : (3.3 - s * 0.54) * extend;
+    if (!wheel) {
+      arm.position.x += s * 0.47 * extend;
+      arm.position.y += 0.14 * extend;
+      arm.position.z -= (s === 1 ? 0.6 : 0.23) * extend;
+    }
+    blade.rotation.z =
+      (wheel ? -s * 1.6 + 0.34 : 0.18 + s * 0.25) * extend - arm.rotation.z;
   }
 }

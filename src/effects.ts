@@ -3,6 +3,7 @@ import {
   arc,
   arcAngle,
   heavyMove,
+  springMove,
   lightMoves,
   bounds,
   type Fighter,
@@ -210,6 +211,63 @@ export function spell(
   c.lineCap = "round";
   c.shadowColor = color;
   c.shadowBlur = 10;
+  const spring = springMove(m);
+  if (spring) {
+    const age = spring.duration - f.anim;
+    const fade = Math.min(1, f.anim / 12, age / 5);
+    c.globalAlpha = fade;
+    c.translate(0, -38);
+    c.shadowColor = "#ff7700";
+    if (m === "wheel") {
+      for (const s of [0, Math.PI]) {
+        const a = s + age * 0.34;
+        for (const [width, paint, r] of [
+          [11, "#ff7218", 68],
+          [4, "#fff4ae", 68],
+          [2, "#ffb539", 80],
+        ] as const) {
+          c.strokeStyle = paint;
+          c.lineWidth = width;
+          c.beginPath();
+          c.arc(0, 0, r, a - 2.25, a);
+          c.stroke();
+        }
+        for (let i = 0; i < 5; i++)
+          shard(
+            Math.cos(a - i * 0.34) * 82,
+            Math.sin(a - i * 0.34) * 82,
+            a - i * 0.34 + 1.57,
+            10,
+            2,
+            "#ffcd68",
+          );
+      }
+    } else if (age >= 3) {
+      for (let j = 0; j < 5; j++)
+        shard(
+          -72 - ((age * 9 + j * 31) % 68),
+          -30 + j * 14,
+          0,
+          42 + j * 4,
+          2,
+          j % 2 ? "#ff9815" : "#fff7dd",
+        );
+      if (f.impact) {
+        for (let j = 0; j < 11; j++)
+          shard(
+            61 + Math.cos((j * tau) / 11) * 25,
+            Math.sin((j * tau) / 11) * 25,
+            (j * tau) / 11,
+            23,
+            6,
+            j % 2 ? "#fffac9" : "#ff8b21",
+          );
+        oval(c, 61, 0, 14, 14, "#fff4bb");
+      }
+    }
+    c.restore();
+    return;
+  }
   const stroke = arc(f);
   if (stroke) {
     const age = stroke.frames + stroke.rest - f.anim,

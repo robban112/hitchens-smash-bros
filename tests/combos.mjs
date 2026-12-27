@@ -45,6 +45,27 @@ try {
       await press(["s", "k"], 3);
       await advance(12);
     }
+    if (!i && process.argv.includes("--spring")) {
+      const capture = async (name) =>
+        page.screenshot({
+          path: "test-results/spring-" + name + ".png",
+          clip: { x: 150, y: 125, width: 580, height: 350 },
+        });
+      await press(["j"], 3);
+      await capture("jab");
+      await advance(10);
+      await press(["j"], 6);
+      await capture("lift");
+      await advance(7);
+      await press(["d", "j"], 10);
+      await capture("kick");
+      await advance(33);
+      await press(["j", "k"], 13);
+      await capture("wheel");
+      await advance(34);
+      assert.deepEqual(errors, []);
+      break;
+    }
     const wind = heavyMove({ hero: Math.min(i, 3), owl: i === 4 }).wind;
     await press(["l"], wind - 7);
     const shot = async (label) =>
