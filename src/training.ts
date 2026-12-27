@@ -4,6 +4,7 @@ import {
   arcAngle,
   lightMoves,
   heavyMove,
+  springMove,
   fighter,
   type Fighter,
 } from "./game";
@@ -120,7 +121,14 @@ export const training = {
       c.strokeStyle = "#ff5c74";
       c.fillStyle = "#ff365744";
       const a = arc(f);
-      if (a) {
+      const spring = springMove(f.action);
+      if (spring) {
+        c.beginPath();
+        if (f.action === "wheel") c.arc(0, -38, spring.reach, 0, Math.PI * 2);
+        else c.rect(-8, -106, spring.reach + 8, 136);
+        c.fill();
+        c.stroke();
+      } else if (a) {
         const angle = arcAngle(a, f.age);
         for (const n of [0.28, 0.57, 0.82, 1]) {
           c.beginPath();

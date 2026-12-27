@@ -107,7 +107,12 @@ export function heavyMove(f: Fighter) {
   return heavies[f.owl ? 8 : f.hero];
 }
 const chains = [
-  dagger,
+  [
+    { ...dagger[0], motion: "stab" },
+    { ...dagger[1], motion: "lift" },
+    dagger[2],
+    dagger[3],
+  ],
   axe,
   staff,
   claws,
@@ -280,7 +285,32 @@ function contact(
   }
   return false;
 }
+export const springMoves = {
+  wheel: {
+    wind: 6,
+    active: 16,
+    duration: 34,
+    reach: 92,
+    damage: 14,
+    power: 12,
+  },
+  dropkick: {
+    wind: 6,
+    active: 9,
+    duration: 32,
+    reach: 94,
+    damage: 17,
+    power: 16,
+  },
+};
+export function springMove(move: string) {
+  return move === "wheel" || move === "dropkick"
+    ? springMoves[move]
+    : undefined;
+}
 function launchAngle(f: Fighter, grab: boolean, source: string) {
+  if (f.hero === 0 && f.move === "hit" && f.lightIndex < 2)
+    return f.lightIndex === 0 ? 10 : 68;
   if (grab) return f.prev.has("up") ? 78 : 29;
   if (source !== "strike") return source === "spell" ? 23 : 40;
   return (
@@ -288,6 +318,8 @@ function launchAngle(f: Fighter, grab: boolean, source: string) {
     (
       {
         heavy: [24, 44, 66, 33, 69, 34, 41, 57, 6][f.owl ? 8 : f.hero],
+        wheel: 61,
+        dropkick: 19,
         dash: 21,
         rise: 79,
         pounce: 53,
@@ -576,6 +608,8 @@ export class Game {
     if (source === "strike" && f.move === "heavy" && !light) {
       f.impact = o.impact = f.big ? 6 : 4;
     }
+    if (springMove(f.move) && source === "strike")
+      f.impact = o.impact = f.move === "dropkick" ? 6 : 3;
     o.ground = -1;
     this.emit(o, "+" + Math.round(dmg) + "%");
     this.sound(f, power >= 12 ? "smash" : "hit");
@@ -659,17 +693,46 @@ export class Game {
       if (f.buffer > 0 && !--f.buffer) f.command = "";
       const lightPress =
         tap("hit") || held("hitPress") || (f.stun === 1 && held("hit"));
-      const command =
-        ["dodge", "grab", "special", "heavy", "ult", "use"].find((key) =>
-          tap(key),
-        ) || (lightPress ? "hit" : "");
+      // Resolve the chord in either order before the first attack connects.
+      const rogue = f.hero === 0 && !f.stun && !f.charge && !held("shield");
+      const wheel =
+        rogue &&
+        !f.leapt &&
+        ((tap("special") && (lightPress || (f.move === "hit" && f.wind > 0))) ||
+          (lightPress && f.move === "special" && f.wind > 0));
+      const kick =
+        rogue &&
+        f.ground >= 0 &&
+        dx === f.dir &&
+        !held("up") &&
+        !held("down") &&
+        f.lightWindow > 0 &&
+        ((lightPress && f.lightIndex === 1) ||
+          (f.lightIndex === 2 && f.wind > 0 && tap(dx > 0 ? "right" : "left")));
+      if (
+        ((wheel && (f.move === "hit" || f.move === "special")) ||
+          (kick && f.lightIndex === 2)) &&
+        f.wind
+      ) {
+        f.wind = f.cd = f.anim = 0;
+      }
+      const command = wheel
+        ? "wheel"
+        : kick
+          ? "dropkick"
+          : ["dodge", "grab", "special", "heavy", "ult", "use"].find((key) =>
+              tap(key),
+            ) || (lightPress ? "hit" : "");
       const shielding = held("shield") && f.blocks > 0;
       if (command && !f.charge && (!shielding || command === "dodge")) {
         f.command = command;
         f.aim = dx;
         f.vertical = +held("up") - +held("down");
         f.buffer = 6;
-        if (command === "hit" && f.lightWindow && !dx && !f.vertical)
+        if (
+          command === "dropkick" ||
+          (command === "hit" && f.lightWindow && !dx && !f.vertical)
+        )
           f.buffer = Math.max(6, f.cd + 1);
       }
       if (f.hopWindow) {
@@ -725,7 +788,12 @@ export class Game {
       }
       f.meter = Math.min(100, f.meter + 1 / 120);
       let free =
-        !((f.action === "heavy" || f.action === "car") && f.anim) &&
+        !(
+          (f.action === "heavy" ||
+            f.action === "car" ||
+            springMove(f.action)) &&
+          f.anim
+        ) &&
         !f.stun &&
         !f.wind &&
         !f.roll;
@@ -775,7 +843,10 @@ export class Game {
           ((chain && f.hero !== 1) ||
             (launcher && f.hero === 1) ||
             (shift && f.vertical < 0));
-        const branch = chain && f.command === "hit" && (f.vertical || f.aim);
+        const branch =
+          chain &&
+          (springMove(f.command) ||
+            (f.command === "hit" && (f.vertical || f.aim)));
         if (
           f.confirm &&
           !shielding &&
@@ -862,6 +933,7 @@ export class Game {
             } else if (cmd === "grab") move = "grab";
             else if (cmd === "special")
               move = up ? "rise" : down ? "down" : side ? "dash" : "special";
+            else if (springMove(cmd)) move = cmd;
             else if (cmd === "heavy") move = "heavy";
             else if (cmd === "hit")
               move = aerial
@@ -936,6 +1008,13 @@ export class Game {
                   f.wind = 9;
                   f.anim = 24;
                   f.cd = 38;
+                }
+                const spring = springMove(move);
+                if (spring) {
+                  f.wind = spring.wind;
+                  f.cd = f.anim = spring.duration;
+                  f.vx = f.flip = f.hopWindow = f.jumpBuffer = 0;
+                  f.fast = false;
                 }
                 if (move === "car") {
                   f.wind = 9;
@@ -1090,6 +1169,7 @@ export class Game {
         if (
           !f.roll &&
           !f.carry &&
+          !(f.anim && springMove(f.move)) &&
           !(f.move === "car" && f.anim) &&
           (f.move !== "dash" || !f.anim) &&
           !(f.wind && ["pounce", "dive", "heavy"].includes(f.move))
@@ -1134,9 +1214,19 @@ export class Game {
             f.y >= o.y))
       )
         f.wind = 1;
+      const spring = springMove(f.move);
+      if (spring && !f.stun && f.anim) {
+        if (f.wind === 3) {
+          f.vy = f.move === "wheel" ? 7 : 5;
+          f.vx = f.dir * (f.move === "wheel" ? 6 : 9);
+          f.ground = -1;
+          f.leapt = true;
+        } else if (!f.wind && !f.active) f.vx *= 0.78;
+      }
       const first = !f.stun && f.wind > 0 && !--f.wind;
       if (first) {
         f.active =
+          spring?.active ??
           arc(f)?.frames ??
           (f.move === "heavy"
             ? 5
@@ -1324,6 +1414,16 @@ export class Game {
           }
           if (m === "special" && f.big) {
             if (Math.hypot(dist, o.y - f.y) < 165) this.hit(f, o, 14, 10);
+            continue;
+          }
+          if (spring) {
+            const touches =
+              m === "wheel"
+                ? Math.hypot(dist, o.y - f.y) < spring.reach
+                : dist * f.dir >= -8 &&
+                  dist * f.dir < spring.reach &&
+                  Math.abs(o.y - f.y) < 68;
+            if (touches) this.hit(f, o, spring.damage, spring.power);
             continue;
           }
           if (m === "pounce" || m === "dive") {
