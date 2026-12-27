@@ -174,9 +174,13 @@ training.bind(
   },
 );
 import { map, previewMaps, backdrop } from "./maps";
+import { showResults } from "./results";
 import { drawShip } from "./ship";
 function play() {
   if (start.disabled) return;
+  overlay.classList.remove("results");
+  el("again").textContent = "Ny duell";
+  el("voteStatus").textContent = "";
   startSound();
   game = new Game(chosen, +stocks.value, event, mode.selectedIndex);
   game.stage = map.value;
@@ -233,6 +237,13 @@ function pause(over = false) {
             " lag vinner!"
           : names[game.fighters.find((f) => f.lives)!.hero] + " vinner!"
     : "Paus";
+  if (over) {
+    overlay.classList.add("results");
+    el("again").hidden = false;
+    el("again").textContent = "Revansch";
+    el("back").textContent = "Välj ny hjälte";
+    showResults(game, online.room?.local, mode.selectedIndex === 4);
+  }
   pauseSound(over);
 }
 function resume() {
@@ -251,7 +262,14 @@ el("help").onclick = () => {
   else dialog.showModal();
 };
 el("resume").onclick = resume;
-start.onclick = el("again").onclick = play;
+start.onclick = play;
+el("again").onclick = () => {
+  if (duel) {
+    if (state === "over") online.rematch();
+    return;
+  }
+  play();
+};
 function home() {
   training.show(false);
   stopSound();
@@ -537,6 +555,7 @@ const online = lobby(
   },
   home,
   (m, i) => duel?.receive(m, i),
+  () => game.over,
 );
 start.disabled = false;
 start.textContent = "Starta duell  ›";
@@ -993,7 +1012,6 @@ function loop(ms: number) {
         !bursts.list.some((b) => b.kind === "Utslagen!" && b.age < 44)
       ) {
         pause(true);
-        if (duel) el("back").textContent = "Till lobbyn";
       }
     }
   }

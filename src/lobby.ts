@@ -16,6 +16,7 @@ export function lobby(
   start: (seats: Seat[], lives: number) => void,
   home: () => void,
   packet: (msg: any, index: number) => void,
+  finished: () => boolean,
 ) {
   let waitingForHost = false,
     room: Session | undefined,
@@ -105,7 +106,44 @@ export function lobby(
     } else arrange(next);
   };
   count.innerHTML = field("stocks").innerHTML;
+  const votes = new Set<number>();
+  function clearVotes() {
+    votes.clear();
+    btn("again").disabled = false;
+    btn("voteStatus").textContent = "";
+  }
+  function showVotes(count: number) {
+    const total = seats.filter((s) => !s.cpu).length;
+    btn("voteStatus").textContent =
+      "Revansch · " + count + " av " + total + " redo";
+  }
+  function vote(i: number) {
+    if (
+      !room?.host ||
+      !active ||
+      !finished() ||
+      !seats[i]?.connected ||
+      seats[i].cpu
+    )
+      return;
+    // A disconnected seat cannot confirm a rematch. Reopen the room to refill it.
+    if (seats.some((s) => !s.cpu && !s.connected)) return back();
+    votes.add(i);
+    if (seats.every((s, j) => s.cpu || (s.connected && votes.has(j)))) {
+      begin();
+      return;
+    }
+    showVotes(votes.size);
+    room.send({ type: "votes", count: votes.size });
+  }
+  function rematch() {
+    if (!room || !active || !finished()) return;
+    btn("again").disabled = true;
+    if (room.host) vote(0);
+    else room.send({ type: "rematch" });
+  }
   function reset() {
+    clearVotes();
     for (const timer of timers.values()) clearTimeout(timer);
     waitingForHost = false;
     timers.clear();
@@ -347,6 +385,7 @@ export function lobby(
   }
   function begin() {
     if (!room) return;
+    clearVotes();
     if (room.host) for (const i of room.links.keys()) sendState(i, "start");
     active = true;
     visible(false);
@@ -368,7 +407,13 @@ export function lobby(
         seats[i].ready = m.ready === true && m.revision === revision;
         sync();
       } else if (active && m.type === "input") packet(m, i);
-      else if (active && m.type === "lobby" && seats.length === 2) back();
+      else if (active && m.type === "rematch") vote(i);
+      else if (
+        active &&
+        m.type === "lobby" &&
+        (finished() || seats.length === 2)
+      )
+        back();
     } else if (m.type === "state" || m.type === "start") {
       if (
         !Array.isArray(m.seats) ||
@@ -402,6 +447,8 @@ export function lobby(
         refresh();
       }
     } else if (active && m.type === "frame") packet(m, i);
+    else if (active && m.type === "votes" && Number.isInteger(m.count))
+      showVotes(m.count);
   }
   function connect(i: number) {
     if (room!.host && errors.has(i)) {
@@ -445,6 +492,11 @@ export function lobby(
           seats[0].connected = false;
           errors.set(i, "Anslutningen bröts. Försök igen om några sekunder.");
           show();
+          return;
+        }
+        if (active && finished()) {
+          seats[i].connected = false;
+          back();
           return;
         }
         seats[i].connected = false;
@@ -590,6 +642,7 @@ export function lobby(
       );
     },
     back,
+    rematch,
     leave,
     escape,
     sync,

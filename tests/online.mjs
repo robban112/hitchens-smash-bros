@@ -83,7 +83,22 @@ try {
   assert.equal(await a.textContent("#message"), "Bobban vinner!");
   assert.equal(await b.textContent("#message"), "Bobban vinner!");
   console.log("Guest input reached host and results match");
-  await a.click("#back");
+  const totals = (p) => p.locator(".damageTotal strong").allTextContents();
+  assert.deepEqual(await totals(a), await totals(b));
+  await b.click("#again");
+  await a.waitForFunction(() =>
+    document.querySelector("#voteStatus").textContent.includes("1 av 2"),
+  );
+  await a.click("#again");
+  await Promise.all([a, b].map((p) => p.waitForSelector("#countdown.go")));
+  await b.keyboard.down("KeyD");
+  await Promise.all(
+    [a, b].map((p) => p.waitForSelector("#overlay.results:not([hidden])")),
+  );
+  await b.keyboard.up("KeyD");
+  assert.deepEqual(await totals(b), ["0 %", "0 %"]);
+  console.log("Rematch votes, shared damage totals and reset OK");
+  await b.click("#back");
   await b.waitForSelector("#ready:enabled");
   await a.click("#roster button:nth-child(3)");
   await b.click("#roster button:nth-child(4)");
