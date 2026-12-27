@@ -59,9 +59,9 @@ try {
   console.log("Direct connection, character and life settings OK");
   await b.evaluate(() => {
     const ctx = document.querySelector("#effects").getContext("2d");
-    const draw = ctx.ellipse.bind(ctx);
-    ctx.ellipse = (x, y, w, h, ...rest) => {
-      if (x === 0 && y === 0 && w === 9 && h === 9 && ctx.shadowBlur === 14)
+    const draw = ctx.arc.bind(ctx);
+    ctx.arc = (x, y, w, h, ...rest) => {
+      if (x === -17 && y === 0 && w === 5 && ctx.shadowBlur === 14)
         document.body.dataset.volley = "yes";
       draw(x, y, w, h, ...rest);
     };

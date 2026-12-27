@@ -4,6 +4,7 @@ import {
   arcAngle,
   heavyMove,
   comboMove,
+  finishRoute,
   lightMoves,
   bounds,
   type Fighter,
@@ -81,6 +82,24 @@ export class Bursts {
       c.translate(x, y);
       const hue = b.big ? "#ff6022" : "#00e6ff";
       c.globalAlpha = Math.min(1, (1 - t) * 2);
+      if (b.kind === "Skål!") {
+        c.scale(zoom, zoom);
+        ring(0, 0, 135 * p, "#ffd782", 6 * (1 - t));
+        for (let i = 0; i < 24; i++) {
+          const a = (tau * i) / 24,
+            r = (105 + 25 * Math.cos(i * 5)) * p;
+          oval(
+            c,
+            Math.cos(a) * r,
+            Math.sin(a) * r + 33 * t * t,
+            11 * (1 - t),
+            14 * (1 - t),
+            i % 2 ? "#fff0c8" : "#ffa227",
+          );
+        }
+        c.restore();
+        continue;
+      }
       if (jump) c.scale(zoom, 0.32 * zoom);
       if (ko) {
         let angle =
@@ -219,44 +238,33 @@ export function spell(
     const paint = finishColors[f.owl ? 8 : f.hero];
     c.shadowColor = paint;
     if (f.wind) {
-      const size = m === "breaker" ? 96 : 68;
+      const size = finishRoute(m) === "smash" ? spring.reach * 0.8 : 68;
       c.globalAlpha = 0.85;
       shard(size, -38, 0, 29, 5, paint);
       shard(size + 6, -38, 0, 17, 2, "white");
       c.globalAlpha = 1;
     }
-    if (m === "breaker" || m === "volley") {
+    const route = finishRoute(m);
+    if (route) {
       c.translate(0, -38);
-      const u = Math.min(1, (spring.wind - f.wind + 1) / spring.wind);
-      c.globalAlpha = Math.min(1, f.anim / 13);
-      if (f.wind) {
-        for (let i = 0; i < 5; i++) {
-          const a = tick * 0.22 + (i * tau) / 5;
-          shard(
-            38 + Math.cos(a) * (58 - 43 * u),
-            Math.sin(a) * (58 - 43 * u),
-            a,
-            15,
-            4,
-            paint,
-          );
+      const u = (spring.wind - f.wind) / spring.wind;
+      const age = Math.max(0, spring.duration - f.anim - spring.wind + 1);
+      if (route === "shot") {
+        if (f.wind) {
+          c.translate(20 + u * 26, 0);
+          c.scale(0.3 + u * 0.58, 0.3 + u * 0.58);
+          drawVolley(f.owl ? 8 : f.hero, tick);
+        } else if (age < 9) {
+          c.globalAlpha = 1 - age / 9;
+          ring(37, 0, 9 + age * 3, paint, 4);
         }
-        ring(38, 0, 6 + u * 12, "white", 3);
-      } else if (m === "breaker") {
-        const age = spring.duration - f.anim - spring.wind + 1;
-        c.globalAlpha = Math.max(0, 1 - age / 16);
-        for (let j = -3; j <= 3; j++)
-          shard(
-            97 + age * 2,
-            15 * j,
-            j * 0.19,
-            88,
-            9,
-            j % 2 ? paint : "#fff6bf",
-          );
-        ring(30, 0, 69 + age * 3, paint, 14, -0.91, 0.91);
-        ring(30, 0, 76 + age * 3, "white", 4, -0.79, 0.79);
-      } else if (f.anim > 15) ring(44, 0, (26 - f.anim) * 3 + 5, paint, 3);
+      } else {
+        c.globalAlpha = f.wind
+          ? 0.35 + u * 0.48
+          : Math.max(0, 1 - age / (spring.active + 10));
+        c.scale(0.44 + 0.56 * u, 0.44 + 0.56 * u);
+        smashArt(m, paint, tick, age, spring.reach);
+      }
       c.restore();
       return;
     }
@@ -1293,17 +1301,225 @@ const finishColors = [
   "#45f3ce",
   "#ffe6ad",
 ];
+function stroke(color: string, width: number, ...pts: number[]) {
+  c.beginPath();
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  c.lineWidth = width;
+  c.strokeStyle = color;
+  c.stroke();
+}
 export function drawVolley(style: number, tick: number) {
-  const paint = finishColors[style];
+  const paint = finishColors[style],
+    white = "#fffce0",
+    ink = "#1b1234";
   c.shadowColor = paint;
   c.shadowBlur = 14;
-  for (let j = -1; j <= 1; j++)
-    shard(0, j * 6, 0, j ? 42 : 66, 5, j ? paint : "white");
-  c.rotate(tick * 0.29);
-  const arms = [3, 5, 4, 3, 4, 6, 6, 5, 3][style];
-  for (let j = 0; j < arms; j++) {
-    c.rotate(tau / arms);
-    shard(8, 0, Math.PI, 14, 6, paint);
+  switch (style) {
+    case 0:
+      shard(-16, 0, 0, 60, 4, paint);
+      shard(8, 0, Math.PI, 28, 5, white);
+      stroke("#ffbc26", 4, -5, -9, -5, 9);
+      ring(-17, 0, 5, white, 3);
+      break;
+    case 1:
+      c.rotate(tick * 0.26);
+      rect(c, -20, -16, 40, 32, ink, 8);
+      rect(c, -18, -14, 36, 28, "#bc5921", 7);
+      for (const x of [-13, 9]) rect(c, x, -16, 5, 32, "#ffcf55");
+      oval(c, 0, 0, 5, 5, white);
+      for (let j = 0; j < 7; j++)
+        oval(c, Math.sin(j) * 18, -17 - (j % 3) * 3, 5, 5, white);
+      break;
+    case 2:
+      for (let i = -1; i <= 1; i++)
+        shard(-7, i * 8, 0.14 * i, 78, 7, i ? paint : white);
+      c.rotate(tick * 0.15);
+      ring(0, 0, 23, paint, 3);
+      for (let i = 0; i < 4; i++) {
+        c.rotate(tau / 4);
+        shard(12, 0, Math.PI, 17, 5, white);
+      }
+      oval(c, 0, 0, 9, 9, "#d574ff");
+      break;
+    case 3:
+      for (let i = 0; i < 7; i++)
+        oval(
+          c,
+          -i * 9,
+          Math.sin(tick * 0.33 + i) * 4,
+          6,
+          3,
+          i % 2 ? ink : paint,
+        );
+      for (const d of [-1, 1])
+        stroke(paint, 6, -6, 0, 13, 0, 9, d * 17, -7, d * 14);
+      shard(8, 0, Math.PI, 22, 6, white);
+      break;
+    case 4:
+      c.rotate(tick * 0.32);
+      oval(c, 0, 0, 23, 23, "#203b8d");
+      ring(0, 0, 22, "#ffe779", 4);
+      stroke(white, 5, -12, 0, 12, 0);
+      stroke(white, 5, 0, -12, 0, 12);
+      for (let j = 0; j < 4; j++) {
+        c.rotate(tau / 4);
+        shard(23, 0, Math.PI, 7, 5, paint);
+      }
+      break;
+    case 5:
+      for (let j = 0; j < 6; j++)
+        oval(
+          c,
+          -j * 9,
+          Math.sin(tick * 0.24 + j) * 7,
+          8 - j,
+          8 - j,
+          j % 2 ? "#4dfff0" : paint,
+        );
+      oval(c, 0, 0, 14, 14, "#fe4398");
+      ring(0, 0, 14, white, 2);
+      oval(c, 4, -5, 4, 4, white);
+      break;
+    case 6:
+      for (let j = 0; j < 6; j++)
+        shard(-j * 9, Math.sin(tick * 0.28 + j) * 8, 0, 22, 8 - j, "#d3215e");
+      oval(c, 0, 0, 17, 17, "#55142e");
+      ring(0, 0, 17, "#ff5577", 3);
+      for (const d of [-1, 1]) shard(4, 6 * d, -d * 0.29, 11, 4, white);
+      break;
+    case 7:
+      for (const d of [-1, 1])
+        stroke(paint, 4, -64, 10 * d, -37, -5 * d, -41, 7 * d, 0, 0);
+      oval(c, 0, 0, 23, 15, "#16cca2");
+      for (const d of [-1, 1]) oval(c, 9, d * 6, 5, 3, ink);
+      ring(0, 0, 20, white, 2, tick * 0.17, tick * 0.17 + 4);
+      break;
+    case 8:
+      for (const d of [-1, 1])
+        for (let j = 0; j < 5; j++)
+          shard(18 - j * 9, d * (3 + j), -d * 0.48, 21, 5, white);
+      stroke("#d4961f", 3, -52, 0, 23, 0);
+      break;
   }
-  oval(c, 0, 0, 9, 9, "#fff");
+}
+function smashArt(
+  id: string,
+  paint: string,
+  tick: number,
+  age: number,
+  reach: number,
+) {
+  const white = "#fffbd6",
+    u = Math.min(1, age / 7);
+  c.translate(12 + u * 10, 0);
+  switch (id) {
+    case "ambush":
+      for (const d of [-1, 1]) {
+        stroke("#341654", 13, 11, d * 50, 88, -d * 43);
+        stroke(paint, 7, 11, d * 50, 88, -d * 43);
+        shard(56, -d * 4, -d * 0.86, 59, 4, white);
+      }
+      break;
+    case "cleaver":
+      ring(18, 19, 96, paint, 21, -2 + u, -0.6 + u * 1.1);
+      ring(18, 19, 108, white, 5, -1.7 + u, -0.6 + u * 1.1);
+      for (let j = 0; j < 7; j++)
+        shard(
+          50 + j * 12,
+          56 - (j % 2) * 14,
+          1.9,
+          17 + u * 27,
+          8,
+          j % 2 ? paint : "#ffd04e",
+        );
+      break;
+    case "collapse":
+      c.translate(80, 0);
+      c.rotate(-tick * 0.11);
+      for (let i = 0; i < 3; i++) {
+        c.rotate(tau / 3);
+        ring(0, 0, 65 - u * 36, paint, 9, 0, 1.75);
+        shard(65 - u * 28, 0, 0, 28, 7, white);
+      }
+      oval(c, 0, 0, 25 - u * 12, 25 - u * 12, "#190934");
+      ring(0, 0, 25 - u * 12, white, 3);
+      break;
+    case "maul":
+      for (const d of [-1, 1])
+        for (let j = 0; j < 3; j++) {
+          c.save();
+          c.translate(16 + j * 6, d * (19 + j * 10));
+          c.scale(1, d);
+          stroke("#102437", 8, 0, 0, 39, -2, 64, -11 - u * 10);
+          stroke(paint, 4, 0, 0, 39, -2, 64, -11 - u * 10);
+          c.restore();
+        }
+      break;
+    case "bastion":
+      c.translate(65 + u * 12, 0);
+      stroke(
+        paint,
+        12,
+        -47,
+        -37,
+        0,
+        -62,
+        39,
+        -37,
+        30,
+        27,
+        0,
+        62,
+        -41,
+        23,
+        -47,
+        -37,
+      );
+      stroke(white, 9, -25, -14, 20, -14);
+      stroke(white, 9, 0, -41, 0, 32);
+      for (let d of [-1, 1]) shard(0, 49 * d, d * 0.51, 60, 6, white);
+      break;
+    case "shaker":
+      for (let i = 0; i < 17; i++) {
+        const a = i * 2.39,
+          r = 10 + u * 40 + (i % 3) * 6;
+        const x = 75 + Math.cos(a) * r,
+          y = Math.sin(a) * r;
+        oval(c, x, y, 10, 10, i % 2 ? paint : "#23ded4");
+        ring(x, y, 10, white, 2);
+      }
+      for (let i = -2; i <= 2; i++) shard(73, 14 * i, i * 0.32, 61, 6, white);
+      break;
+    case "execute":
+      c.translate(67, 0);
+      c.rotate(-1.3 + u * 2.3);
+      ring(0, 0, 64, "#b91354", 22, -1.8, 1.4);
+      ring(0, 0, 76, white, 4, -1.8, 1.4);
+      for (let d of [-1, 1]) {
+        shard(0, d * 11, -d * 0.38, 35, 7, "#ff2161");
+        shard(10, d * 11, -d * 0.38, 18, 3, white);
+      }
+      break;
+    case "stampede":
+      c.translate(reach * 0.56, 0);
+      for (const d of [-1, 1]) {
+        ring(-14, d * 33, 27, paint, 10);
+        ring(-14, d * 33, 16, white, 5, -2, 2);
+        stroke(paint, 11, -22, d * 18, 16, d * 25, 48, d * 11, 48, 0);
+        shard(18, d * 11, -d * 0.42, 18, 5, white);
+      }
+      break;
+    case "typhoon":
+      for (let j = 0; j < 6; j++) {
+        const a = tick * 0.31 + j;
+        c.save();
+        c.translate(18 + j * 16, Math.sin(a) * 13);
+        c.scale(0.38, 1);
+        ring(0, 0, 22 + j * 7, j % 2 ? white : "#ffd758", 7, a, a + 4.8);
+        c.restore();
+      }
+      break;
+  }
 }

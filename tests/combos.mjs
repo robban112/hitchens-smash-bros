@@ -1,4 +1,4 @@
-import { heavyMove, comboPairs, lightMoves } from "../src/game.ts";
+import { heavyMove, comboPairs, lightMoves, finishKits } from "../src/game.ts";
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -16,6 +16,15 @@ try {
     });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    if (process.argv.includes("--kits"))
+      await page.addInitScript(() => {
+        const play = AudioBufferSourceNode.prototype.start;
+        window.rates = [];
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          window.rates.push(this.playbackRate.value);
+          return play.apply(this, args);
+        };
+      });
     await page.goto(process.argv[2] || "http://127.0.0.1:5183/");
     await page.waitForSelector("#start:enabled");
     if (!i) {
@@ -92,6 +101,28 @@ try {
     if (id === "owl") {
       await press(["s", "k"], 3);
       await advance(12);
+    }
+    if (process.argv.includes("--kits")) {
+      await advance(46);
+      for (const [j, move] of finishKits[i].entries()) {
+        for (const light of lightMoves(i === 8 ? 3 : i, i === 8).slice(0, 2)) {
+          await press(["j"], 2);
+          await advance(light.duration - 2);
+        }
+        await page.evaluate(() => (window.rates = []));
+        await press(["d", j ? "l" : "k"], move.wind + (j ? 4 : 9));
+        await page.screenshot({
+          path: "test-results/" + move.id + ".png",
+          clip: { x: 140, y: 155, width: 490, height: 260 },
+        });
+        assert.deepEqual(errors, []);
+        const rates = await page.evaluate(() => window.rates);
+        console.log(move.id, rates);
+        assert.ok(rates.length >= 2, move.id);
+        await advance(62);
+      }
+      await page.close();
+      continue;
     }
     if (process.argv.includes("--all")) {
       const [chord, finish] = comboPairs[i];

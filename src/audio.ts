@@ -120,8 +120,24 @@ export function pauseSound(over: boolean) {
   sample("guard", 0.42, 1.08);
 }
 const signatures: Record<string, [Sample, number, Sample, number]> = {
-  volley: ["magic", 1.58, "sword", 1.93],
-  breaker: ["axe", 0.7, "blast", 0.79],
+  needle: ["sword", 2.05, "golf", 1.58],
+  ambush: ["sword", 1.44, "sword", 0.74],
+  cask: ["brew", 0.68, "golf", 0.61],
+  cleaver: ["axe", 0.54, "impact", 0.69],
+  comet: ["magic", 1.53, "guard", 2.1],
+  collapse: ["magic", 0.49, "blast", 1.24],
+  snare: ["axe", 1.89, "sword", 0.69],
+  maul: ["sword", 0.62, "impact", 1.44],
+  disc: ["guard", 1.68, "sword", 1.24],
+  bastion: ["guard", 0.64, "magic", 1.35],
+  spritz: ["brew", 2.08, "brew", 1.57],
+  shaker: ["brew", 1.27, "blast", 1.62],
+  leech: ["magic", 0.61, "brew", 0.48],
+  execute: ["sword", 0.46, "axe", 0.72],
+  wisp: ["magic", 1.34, "magic", 1.89],
+  stampede: ["impact", 0.48, "guard", 0.78],
+  plume: ["sword", 1.94, "magic", 2.02],
+  typhoon: ["sword", 0.89, "blast", 1.19],
   quake: ["axe", 0.61, "blast", 0.67],
   keg: ["brew", 0.91, "impact", 0.71],
   rift: ["magic", 0.51, "guard", 0.74],
@@ -148,6 +164,14 @@ export function cue(f: Fighter, kind: string) {
   if (sound && kind === "swing") {
     sample(sound[0], 0.52, sound[1] * v, p);
     sample(sound[2], 0.38, sound[3] * v, p, 0.082);
+    if (f.action === "disc" || f.action === "typhoon")
+      for (let j = 1; j <= 3; j++)
+        sample("sword", 0.23 / j, v * (1.4 - j * 0.2), p, j * 0.105);
+    if (f.action === "spritz" || f.action === "stampede")
+      for (let j = 1; j <= 2; j++)
+        sample(sound[0], 0.26, v * sound[1] * (1 + j * 0.14), p, j * 0.065);
+    if (f.action === "wisp" && f.totem)
+      sample("magic", 0.24, 1.6, f.totemX / 850, 0.12);
     return;
   }
   if (sound && (kind === "hit" || kind === "smash"))
@@ -262,6 +286,10 @@ export function cue(f: Fighter, kind: string) {
       sample("golf", 1.05, 1, p);
       sample("sword", 0.46, 0.75, p);
       accent();
+      break;
+    case "Skål!":
+      sample("blast", 0.49, 1.14, p);
+      sample("brew", 0.55, 1.68, p, 0.046);
       break;
     case "slam":
       sample("blast", 0.84, 0.93, p);

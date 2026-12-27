@@ -1,6 +1,7 @@
 import type { Object3D } from "three";
 import {
   comboMove,
+  finishRoute,
   arc,
   arcAngle,
   heavyMove,
@@ -116,26 +117,7 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
       }
       const m = f.action;
       const signature = comboMove(m);
-      if (signature && (m === "volley" || m === "breaker")) {
-        const release = smooth((4 - f.wind) / 4),
-          fade = smooth(f.anim / 11);
-        const heavy = m === "breaker";
-        spine.rotation.z =
-          ((heavy ? 0.44 : 0.17) - release * (heavy ? 0.98 : 0.32)) * fade;
-        arm.rotation.z =
-          fade *
-            ((heavy ? 3.2 : 0.32) * (1 - release) +
-              release * (1.55 + f.finishPitch)) -
-          spine.rotation.z;
-        back.rotation.z = fade * (1.2 - release * 2.35);
-        if (blade)
-          blade.rotation.z =
-            fade * (f.finishPitch - 1.54) - arm.rotation.z - spine.rotation.z;
-        head.rotation.z = -spine.rotation.z + 0.32 * f.finishPitch * fade;
-        knees[0].rotation.z = 0.74 * fade;
-        return;
-      }
-      if (signature && f.hero) {
+      if (signature && (f.hero || finishRoute(m))) {
         const age = signature.duration - f.anim,
           load = smooth((age + 1) / signature.wind),
           strike = smooth((age - signature.wind + 4) / 6),
@@ -153,6 +135,152 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
         };
         const reach = fade * strike;
         switch (m) {
+          case "needle":
+            pose(
+              swing(0.22, -0.41),
+              swing(2.87, 1.9),
+              swing(0.6, -1.7),
+              swing(0.4, -1.58),
+            );
+            right.rotation.z = swing(1.3, 0);
+            break;
+          case "ambush":
+            pose(
+              swing(-0.6, -0.33),
+              swing(-1.3, 2),
+              swing(3.5, 1.84),
+              swing(0.33, -1.9),
+            );
+            if (second) second.rotation.z = swing(-1.2, -2.62);
+            spine.rotation.y = swing(-0.92, 0.52);
+            knees[0].rotation.z = 1.32 * reach;
+            break;
+          case "cask":
+            pose(
+              swing(0.4, -0.54),
+              swing(3.18, 1.77),
+              swing(2.9, 1.72),
+              swing(0.25, -1.35),
+            );
+            spine.position.y += swing(-0.32, 0.08);
+            break;
+          case "cleaver":
+            pose(
+              swing(0.67, -0.89),
+              swing(3.9, 0.94),
+              swing(2.82, -0.6),
+              swing(1.12, -2.09),
+            );
+            knees[1].rotation.z = reach * 1.52;
+            break;
+          case "comet":
+            pose(
+              swing(-0.24, 0.32),
+              swing(0.34, 1.32),
+              swing(1.2, 2.52),
+              swing(-0.72, -1.57),
+            );
+            arm.position.x += reach * 0.62;
+            break;
+          case "collapse":
+            pose(
+              swing(0.1, -0.28),
+              swing(3.15, 1.8),
+              swing(-2.87, 1.64),
+              swing(0.3, -0.56),
+            );
+            spine.rotation.y = swing(-1.08, 0.14);
+            break;
+          case "snare":
+            pose(swing(-0.92, -0.27), swing(2.5, -0.4), swing(2.12, 0.15));
+            if (jaw) jaw.rotation.z = -reach * 0.95;
+            if (tail) tail.rotation.z = swing(-1.2, 1.3);
+            break;
+          case "maul":
+            pose(swing(-0.72, -1.54), swing(0.2, 3.04), swing(-0.49, 2.9));
+            spine.position.x += reach * 0.58;
+            if (jaw) jaw.rotation.z = swing(-0.82, 0);
+            break;
+          case "disc":
+            pose(swing(0.13, -0.36), swing(0.9, -1.2), swing(-1.33, 1.72));
+            spine.rotation.y = swing(1.15, -0.29);
+            back.position.x += reach * 1.1;
+            back.position.z += reach * 0.62;
+            break;
+          case "bastion":
+            pose(
+              swing(-0.5, 0.16),
+              swing(0.47, 2.36),
+              swing(0.33, 1.1),
+              swing(-2.36, -0.71),
+            );
+            back.position.z += reach * 0.75;
+            back.position.x += reach * 1.49;
+            break;
+          case "spritz":
+            pose(
+              swing(0.26, -0.37),
+              swing(0.71, 2.09),
+              swing(2.78, -1.31),
+              swing(-0.4, -1.95),
+            );
+            right.rotation.z = Math.sin(age * 1.7) * fade * 0.46;
+            break;
+          case "shaker":
+            pose(
+              swing(-0.55, 0.56),
+              swing(2.6, 1.07),
+              swing(2.22, 1.07),
+              swing(0.46, -1.58),
+            );
+            spine.position.x -= reach * 0.48;
+            spine.position.y += 0.14 * Math.sin(age * 2) * fade;
+            break;
+          case "leech":
+            pose(
+              swing(-0.32, 0.38),
+              swing(2.14, 0.47),
+              swing(0.48, 1.2),
+              swing(-1.5, -0.34),
+            );
+            left.rotation.z = reach * 1.3;
+            break;
+          case "execute":
+            pose(
+              swing(-0.3, -0.63),
+              swing(-1.54, 2.09),
+              swing(0.8, -0.94),
+              swing(1.75, -1.74),
+            );
+            spine.rotation.y = 2 * Math.PI * smooth((age - 7) / 15);
+            break;
+          case "wisp":
+            pose(
+              swing(0.11, -0.19),
+              swing(3.17, 1.8),
+              swing(0.44, 2.82),
+              swing(0.24, -1.34),
+            );
+            spine.position.y += 0.26 * reach;
+            break;
+          case "stampede":
+            pose(
+              swing(0.34, -0.81),
+              swing(2.1, 1.36),
+              swing(-0.5, 1.87),
+              swing(0, -0.25),
+            );
+            spine.position.y -= reach * 0.48;
+            knees[0].rotation.z = reach * 1.64;
+            break;
+          case "plume":
+            pose(swing(0.22, -0.52), swing(-2.8, 1.95), swing(2.8, -1.95));
+            head.rotation.z = swing(-0.44, 0.5);
+            break;
+          case "typhoon":
+            pose(swing(-0.61, 0.39), swing(0.45, -2.45), swing(-0.36, 2.48));
+            spine.rotation.y = Math.PI * 2 * smooth((age - 4) / 16);
+            break;
           case "quake":
             pose(
               swing(0.45, -0.76),
@@ -254,6 +382,13 @@ export function rigPose(name: string, get: (id: string) => Object3D) {
             pose(swing(-0.45, 0.64), -2 * reach, 2.5 * reach);
             knees.forEach((k) => (k.rotation.z = 1.7 * reach));
             break;
+        }
+        if (finishRoute(m)) {
+          const pitch = f.finishPitch * load * fade;
+          head.rotation.z += pitch * 0.3;
+          arm.rotation.z += pitch;
+          back.rotation.z += pitch * 0.63;
+          spine.rotation.z += pitch * 0.17;
         }
         return;
       }

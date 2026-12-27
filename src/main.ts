@@ -156,7 +156,12 @@ let jumpPresses = 0,
   lightPresses = 0;
 const bursts = new Bursts();
 function event(f: Fighter, t: string) {
-  if (t === "Utslagen!" || t === "Dubbelhopp" || t.startsWith("+"))
+  if (
+    t === "Skål!" ||
+    t === "Utslagen!" ||
+    t === "Dubbelhopp" ||
+    t.startsWith("+")
+  )
     bursts.add(f, t);
   if (!t.startsWith("+")) cue(f, t);
   if (t !== "Utslagen!" && t !== "Dubbelhopp")
@@ -176,7 +181,7 @@ training.bind(
 import { map, previewMaps, backdrop } from "./maps";
 import { showResults } from "./results";
 import { drawVolley } from "./effects";
-import { comboMove } from "./game";
+import { comboMove, finishRoute } from "./game";
 import { drawShip } from "./ship";
 function play() {
   if (start.disabled) return;
@@ -495,13 +500,7 @@ function model(name: string, original: T.Object3D, alternate: number) {
     }
     rig.pose(f, clock, walk);
     if (f) animateSpring(obj, get, f);
-    if (
-      f?.anim &&
-      f.aimed &&
-      f.finishPitch &&
-      a !== "volley" &&
-      a !== "breaker"
-    ) {
+    if (f?.anim && f.aimed && f.finishPitch && !finishRoute(f.action)) {
       const move = comboMove(f.action);
       if (move) {
         const mix = Math.min(1, (move.duration - f.anim + 1) / 4, f.anim / 9);
