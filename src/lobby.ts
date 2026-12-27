@@ -11,7 +11,7 @@ const count = field("count"),
   ready = btn("ready"),
   status = btn("status");
 export function lobby(
-  pick: { selectedIndex: number; disabled: boolean },
+  pick: { resetSlot(): void; selectedIndex: number; disabled: boolean },
   start: (seats: Seat[], lives: number) => void,
   home: () => void,
   packet: (msg: any, index: number) => void,
@@ -27,6 +27,7 @@ export function lobby(
     errors = new Map<number, string>();
   function visible(open: boolean) {
     panel.hidden = !open;
+    pick.resetSlot();
     document.getElementById("stage")!.classList.toggle("networkMenu", open);
     btn("online").textContent = open
       ? room

@@ -1,6 +1,12 @@
 import { training } from "./training";
 import { rigPose } from "./poses";
-import { capturePortraits, names, showStats, showAbilities } from "./roster";
+import {
+  capturePortraits,
+  portrait,
+  names,
+  showStats,
+  showAbilities,
+} from "./roster";
 let portraitsReady = false;
 import { lobby } from "./lobby";
 import { Duel } from "./duel";
@@ -10,7 +16,14 @@ import { Bursts, spell, spiritField } from "./effects";
 import "./style.css";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { arc, Game, fighter, floors, type Fighter } from "./game";
+import {
+  arc,
+  Game,
+  defaultOpponent,
+  fighter,
+  floors,
+  type Fighter,
+} from "./game";
 import { drawDrop, drawBarrel, icons, showGuide } from "./pickups";
 import { animateLight } from "./weapon";
 import { arena, fx as c, bg, rect, text, oval, platform } from "./arena";
@@ -59,13 +72,72 @@ let labels: { x: number; y: number; t: string; ttl: number }[] = [];
 const heroes = Array.from(
   document.querySelectorAll<HTMLButtonElement>(".hero"),
 );
+let editingOpponent = false;
+const enemy = () =>
+  opponent.value === "" ? defaultOpponent(chosen) : +opponent.value;
+const selection = () => (editingOpponent ? enemy() : chosen);
+function refreshLocal() {
+  const target = enemy();
+  const role =
+    mode.selectedIndex === 4
+      ? "Spelare 2"
+      : mode.selectedIndex === 5
+        ? "Träningsdocka"
+        : "Dator";
+  const people = el("localPlayers");
+  people.replaceChildren();
+  for (const [i, id] of [chosen, target].entries()) {
+    const card = el(i ? "localP2" : "localP1"),
+      active = editingOpponent === !!i;
+    card.setAttribute("aria-pressed", String(active));
+    const parts = card.querySelectorAll("span");
+    parts[1].textContent = i ? role : "Du";
+    parts[2].textContent = names[id];
+    parts[3].textContent = active ? "✓ Vald" : "Byt hjälte";
+    if (portraitsReady) {
+      card.querySelector("canvas")?.remove();
+      card.prepend(portrait(id));
+    }
+    const line = document.createElement("div");
+    line.className = "person " + (i ? "red" : "blue");
+    line.innerHTML =
+      "<span>P" +
+      (i + 1) +
+      " · " +
+      parts[1].textContent +
+      "</span><span>" +
+      names[id] +
+      "</span>";
+    people.append(line);
+  }
+  opponent.options[0].text = "Auto · " + names[defaultOpponent(chosen)];
+  start.textContent =
+    mode.selectedIndex === 5 ? "Starta träning  ›" : "Starta duell  ›";
+}
+function editSlot(second: boolean) {
+  editingOpponent = second;
+  el("stage").classList.toggle("pickingOpponent", second);
+  menu.querySelector("h1")!.textContent = second
+    ? "Välj motståndare"
+    : "Välj din hjälte";
+  refreshSelection();
+}
+el("localP1").onclick = () => editSlot(false);
+el("localP2").onclick = () => editSlot(true);
+opponent.onchange = () => editSlot(false);
+mode.onchange = () => refreshLocal();
 function choose(v: number) {
   chosen = (v + heroes.length) % heroes.length;
-  showStats("soloRatings", chosen);
-  showAbilities(chosen);
+  editSlot(false);
+}
+function refreshSelection() {
+  const current = selection();
+  refreshLocal();
+  showStats("soloRatings", current);
+  showAbilities(current);
   heroes.forEach((button, i) => {
-    button.classList.toggle("on", i === chosen);
-    button.setAttribute("aria-pressed", String(i === chosen));
+    button.classList.toggle("on", i === current);
+    button.setAttribute("aria-pressed", String(i === current));
   });
 }
 heroes.forEach((b, i) => {
@@ -76,6 +148,11 @@ choose(0);
 const lobbyPanel = el("lobby");
 function selectHero(v: number) {
   if (heroes[0].disabled) return;
+  if (editingOpponent) {
+    opponent.value = String((v + heroes.length) % heroes.length);
+    refreshSelection();
+    return;
+  }
   choose(v);
   if (!lobbyPanel.hidden) online.sync();
 }
@@ -184,6 +261,7 @@ function home() {
   el("online").hidden = false;
   state = "menu";
   menu.hidden = false;
+  editSlot(false);
   overlay.hidden = true;
   el("help").textContent = "⌨  Kontroller";
 }
@@ -210,7 +288,11 @@ const bindings: Record<string, string> = {
 };
 window.onkeydown = (e) => {
   if (document.querySelector("dialog[open]")) return;
-  if (!lobbyPanel.hidden && e.code === "Escape") {
+  if (
+    state === "menu" &&
+    e.code === "Escape" &&
+    (!lobbyPanel.hidden || !el("details").hidden)
+  ) {
     if (!e.repeat) online.escape();
     return;
   }
@@ -229,7 +311,7 @@ window.onkeydown = (e) => {
     !(e.target instanceof HTMLSelectElement)
   ) {
     if (["ArrowLeft", "ArrowRight"].includes(e.code))
-      choose(chosen + (e.code === "ArrowLeft" ? -1 : 1));
+      selectHero(selection() + (e.code === "ArrowLeft" ? -1 : 1));
     if (e.code === "Enter" && e.target === document.body) confirmMenu();
   }
   if (state === "play" && bindings[e.code]) {
@@ -422,6 +504,9 @@ function confirmMenu() {
 }
 const online = lobby(
   {
+    resetSlot() {
+      editSlot(false);
+    },
     get selectedIndex() {
       return chosen;
     },
@@ -453,7 +538,7 @@ function draw() {
   for (const root of roots) root.visible = false;
   c.clearRect(0, 0, 1600, 900);
   if (state === "menu") {
-    const compact = !lobbyPanel.hidden && portraitsReady;
+    const compact = portraitsReady;
     for (let i = 0; i < heroes.length; i++) {
       let x =
         ((i + 0.5) * 1600) / heroes.length + (i === 1 ? 22 : i === 2 ? -7 : 0);
@@ -461,7 +546,12 @@ function draw() {
         base = compact ? 483 : 540;
       x *= scale;
       oval(c, x, base + 11, 87 * scale, 8, "#130d27aa");
-      models[0][i](x, base, scale * (i === chosen ? 61 : 55), i % 2 ? -1 : 1);
+      models[0][i](
+        x,
+        base,
+        scale * (i === selection() ? 61 : 55),
+        i % 2 ? -1 : 1,
+      );
     }
   } else {
     const live = game.fighters.filter((f) => f.lives),
@@ -765,6 +855,7 @@ function draw() {
   if (state === "menu" && !portraitsReady) {
     capturePortraits(renderer.domElement);
     portraitsReady = true;
+    refreshLocal();
   }
 }
 function shieldBar(
@@ -805,7 +896,7 @@ function loop(ms: number) {
         (p.has("left") && !prevPad.has("left")) ||
         (p.has("right") && !prevPad.has("right"))
       )
-        selectHero(chosen + (p.has("left") ? -1 : 1));
+        selectHero(selection() + (p.has("left") ? -1 : 1));
       if (p.has("jump") && !prevPad.has("jump")) confirmMenu();
     }
     if (p.has("pause") && !prevPad.has("pause")) {

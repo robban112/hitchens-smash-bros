@@ -323,6 +323,9 @@ export type Seat = {
   ready: boolean;
   connected: boolean;
 };
+export function defaultOpponent(hero: number) {
+  return hero === 6 ? 4 : hero ^ 1;
+}
 export class Game {
   seats: Seat[] = [];
   setup(seats: Seat[]) {
@@ -378,7 +381,7 @@ export class Game {
     this.difficulty = difficulty;
     this.fighters = [
       fighter(hero, -1, lives),
-      fighter(+hero === 6 ? 4 : +hero ^ 1, 1, lives),
+      fighter(defaultOpponent(+hero), 1, lives),
     ];
   }
   bot(index = 1) {

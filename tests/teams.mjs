@@ -29,7 +29,7 @@ try {
     await host.selectOption("#format", "ffa");
     await host.click("#create");
     await host.selectOption("#count", "1");
-    assert.equal(await host.locator(".seat").count(), 3);
+    assert.equal(await host.locator("#teams .seat").count(), 3);
     await host.getByLabel("P3 spelartyp").selectOption({ index: 1 });
     await host.getByLabel("P3 nivå").selectOption({ index: 3 });
     await host.getByLabel("P3 spelartyp").selectOption({ index: 0 });
@@ -70,7 +70,7 @@ try {
     await host.selectOption("#format", String(size));
     await host.click("#create");
     await host.selectOption("#count", "1");
-    assert.equal(await host.locator(".seat").count(), size * 2);
+    assert.equal(await host.locator("#teams .seat").count(), size * 2);
     await host.getByLabel("R1 nivå").selectOption({ index: 3 });
     await host.getByLabel("R1 hjälte").selectOption({ index: 0 });
     if (size === 3)
@@ -87,7 +87,7 @@ try {
       players.push(guest);
       await guest.click("#join");
       await guest.waitForSelector("#ready:enabled");
-      await guest.waitForSelector(".seat");
+      await guest.waitForSelector("#teams .seat");
       if (!full) assert.match(await guest.innerText("#teams"), /Expert/);
       await guest
         .locator("#roster button")
@@ -97,7 +97,7 @@ try {
     }
     await host.waitForSelector("#ready:enabled");
     const layout = await host
-      .locator(".seat")
+      .locator("#teams .seat")
       .evaluateAll((cards) =>
         cards.map((c) => c.getBoundingClientRect().toJSON()),
       );

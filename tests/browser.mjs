@@ -19,7 +19,29 @@ try {
     await page.locator("#soloRatings meter").first().getAttribute("value"),
     "10",
   );
+  await page.click("#localP2");
+  await page.click("#shaman");
+  assert.match(await page.textContent("#localP1"), /Phille/);
+  assert.match(await page.textContent("#localP2"), /Sebbe/);
+  assert.equal(await page.inputValue("#opponent"), "7");
+  await page.screenshot({ path: "test-results/local-pick.png" });
+  await page.selectOption("#opponent", { label: "Erik" });
+  await page.evaluate(() => {
+    const ctx = document.querySelector("#effects").getContext("2d");
+    const draw = ctx.fillText.bind(ctx);
+    window.hud = new Set();
+    ctx.fillText = (label, ...args) => {
+      window.hud.add(label);
+      draw(label, ...args);
+    };
+  });
   await page.click("#start");
+  await page.waitForFunction(() =>
+    ["PHILLE", "ERIK"].every((name) =>
+      [...window.hud].some((s) => s.startsWith(name)),
+    ),
+  );
+  assert.equal(await page.isVisible("#local"), false);
   await page.keyboard.down("KeyD");
   await page.waitForTimeout(650);
   await page.keyboard.up("KeyD");

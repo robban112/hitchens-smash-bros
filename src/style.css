@@ -153,17 +153,7 @@ strong {
   -webkit-text-stroke: 0.25cqw #35172d;
   text-shadow: 0 0.45cqw #48172a;
 }
-footer {
-  position: absolute;
-  inset: auto 0 0;
-  height: 17%;
-  display: flex;
-  gap: 3cqw;
-  justify-content: center;
-  align-items: center;
-  background: linear-gradient(0deg, #100e24 40%, #181331ee);
-  border-top: 1px solid #ffffff21;
-}
+
 label {
   width: 12cqw;
   text-transform: uppercase;
@@ -509,34 +499,32 @@ main:has(#overlay:not([hidden])) #training {
   background: #ffcf47;
 }
 
-.networkMenu #menu {
+#stage #menu {
   width: 76%;
 }
-.networkMenu footer {
-  display: none;
-}
-.networkMenu .top {
+
+#stage .top {
   top: 9%;
 }
-.networkMenu h1 {
+#stage h1 {
   font-size: 4cqw;
 }
-.networkMenu #soloRatings {
+#stage #soloRatings {
   width: 87%;
   left: 6.5%;
   top: 22%;
 }
-.networkMenu #menu .hero {
+#stage #menu .hero {
   bottom: 30%;
   padding: 0.4cqw 0.1cqw;
 }
-.networkMenu #menu .hero span {
+#stage #menu .hero span {
   font-size: 1.55cqw;
 }
-.networkMenu #menu .hero i {
+#stage #menu .hero i {
   font-size: 0.77cqw;
 }
-.networkMenu #menu .hero.on:before {
+#stage #menu .hero.on:before {
   font-size: 0.7cqw;
   top: -1.6cqw;
 }
@@ -544,19 +532,24 @@ main:has(#overlay:not([hidden])) #training {
   color: white;
   background: #2c2445;
 }
+#stage.networkMenu #local,
+#stage:has(#menu[hidden]) :is(#local, #toggleTeams, #details) {
+  display: none;
+}
+#local,
 #lobby {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-#lobby aside,
+:is(#lobby, #local) aside,
 #details,
 #toggleTeams,
-#teamPanel {
+.playerStrip {
   position: absolute;
   pointer-events: auto;
 }
-#lobby aside,
+:is(#lobby, #local) aside,
 #details {
   right: 1.1%;
   width: 22.5%;
@@ -570,7 +563,7 @@ main:has(#overlay:not([hidden])) #training {
   overflow: auto;
   scrollbar-width: thin;
 }
-#lobby aside {
+:is(#lobby, #local) aside {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -616,7 +609,7 @@ main:has(#overlay:not([hidden])) #training {
   opacity: 0.5;
   cursor: default;
 }
-#lobby select {
+:is(#local, #lobby) select {
   padding: 0.56cqw;
   font-size: 1.06cqw;
 }
@@ -624,12 +617,14 @@ main:has(#overlay:not([hidden])) #training {
   opacity: 1;
   color: #dfdcfd;
 }
+.matchOptions,
 #roomSettings {
   display: grid;
   grid-template-columns: 1fr 30%;
   gap: 0.6cqw;
   margin-top: 0.8cqw;
 }
+.matchOptions label,
 #roomSettings label {
   width: auto;
 }
@@ -656,7 +651,7 @@ main:has(#overlay:not([hidden])) #training {
 #peer {
   color: #ffd565;
 }
-#connected .person {
+:is(#connected, #localPlayers) .person {
   display: grid;
   grid-template-columns: 1fr 40% 1.4cqw;
   border-top: 1px solid #ffffff1a;
@@ -680,7 +675,7 @@ main:has(#overlay:not([hidden])) #training {
   grid-template-columns: 4cqw 1fr;
   gap: 0.7cqw;
 }
-#teamPanel {
+.playerStrip {
   inset: auto 0 0;
   height: 25%;
   display: grid;
@@ -691,7 +686,7 @@ main:has(#overlay:not([hidden])) #training {
 #teamPanel[hidden] {
   display: none;
 }
-#teams {
+.playerRow {
   min-width: 0;
   display: flex;
   justify-content: center;
@@ -775,17 +770,46 @@ main:has(#overlay:not([hidden])) #training {
 #teams:has(.seat:nth-child(5)) .seat span:nth-last-child(2) {
   font-size: 1.36cqw;
 }
-.networkMenu #menu .hero:disabled {
+#stage #menu .hero:disabled {
   opacity: 1;
   cursor: default;
 }
 
-#lobby:has(#details:not([hidden])) aside {
+#stage:has(#details:not([hidden])) aside {
   visibility: hidden;
 }
-#lobby #details {
+#details {
   background: #191630;
 }
 #entry h2 {
   font-weight: 400;
+}
+
+#local aside > label {
+  width: 100%;
+}
+#local p {
+  font-size: 1cqw;
+  color: #e5e0fc;
+  margin: 0;
+}
+#local #start {
+  font-size: 1.75cqw;
+  padding: 0.7cqw;
+  width: 100%;
+}
+#local .seat {
+  text-align: left;
+  font-weight: 700;
+}
+#local .seat[aria-pressed="true"] {
+  outline: 0.18cqw solid var(--t);
+  outline-offset: 0.22cqw;
+}
+#local .person {
+  grid-template-columns: 55% 45%;
+}
+#stage.pickingOpponent #menu .hero.on:before {
+  content: "✓ MOTSTÅNDARE";
+  background: #ff977c;
 }

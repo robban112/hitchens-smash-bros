@@ -47,26 +47,44 @@
             <span>Sebbe</span><i>Schaman</i>
           </button>
         </div>
-        <footer>
+      </section>
+      <div id="local">
+        <aside aria-label="Lokal match">
+          <small>LOKALT SPEL</small>
+          <div class="matchOptions">
+            <label
+              >Motstånd<select id="mode">
+                <option>Lätt</option>
+                <option selected>Medel</option>
+                <option>Svår</option>
+                <option>Expert</option>
+                <option>Spelare 2</option>
+                <option>Träning</option>
+              </select></label
+            >
+            <label>Liv<select id="stocks"></select></label>
+          </div>
           <label
-            >Motståndare<select id="opponent">
+            >Motståndarens hjälte<select id="opponent">
               <option value="">Auto</option>
             </select></label
           >
-          <label>Liv<select id="stocks"></select></label
-          ><button id="start" disabled>Laddar …</button
-          ><label
-            >Motstånd<select id="mode">
-              <option>Lätt</option>
-              <option selected>Medel</option>
-              <option>Svår</option>
-              <option>Expert</option>
-              <option>Spelare 2</option>
-              <option>Träning</option>
-            </select></label
-          >
-        </footer>
-      </section>
+          <div id="localPlayers"></div>
+          <button id="start" disabled>Laddar …</button>
+          <p>Välj ett spelarkort nedan och klicka på en hjälte för att byta.</p>
+        </aside>
+        <div class="playerStrip">
+          <div class="playerRow">
+            <button class="seat blue" id="localP1">
+              <span>P1</span><span>Du</span><span></span
+              ><span>Välj hjälte</span>
+            </button>
+            <button class="seat red" id="localP2">
+              <span>P2</span><span></span><span></span><span>Välj hjälte</span>
+            </button>
+          </div>
+        </div>
+      </div>
       <div id="training" hidden>
         <output id="stats">Träning</output>
         <select aria-label="Träningsdocka" id="dummy">
@@ -197,12 +215,12 @@
           </div>
           <p id="status" role="status"></p>
         </aside>
-        <div id="teamPanel" hidden>
-          <div id="teams" aria-label="Spelarplatser"></div>
+        <div id="teamPanel" class="playerStrip" hidden>
+          <div id="teams" class="playerRow" aria-label="Spelarplatser"></div>
         </div>
-        <button id="toggleTeams">Förmågor</button>
-        <div id="details" hidden></div>
       </div>
+      <button id="toggleTeams">Förmågor</button>
+      <div id="details" hidden></div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
