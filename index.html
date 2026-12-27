@@ -20,6 +20,7 @@
   <body>
     <main id="stage">
       <canvas id="background" width="1600" height="900"></canvas
+      ><canvas id="scenery" width="1600" height="900"></canvas
       ><canvas id="models"></canvas
       ><canvas id="effects" width="1600" height="900"></canvas>
       <header>
@@ -31,8 +32,12 @@
       </header>
       <section id="menu">
         <div class="top">
-          <label class="mapChoice">Bana <select id="map"><option value="arena">Kolosseum</option><option value="farm">Solkvarnen</option></select></label>
           <h1>Välj din hjälte</h1>
+          <fieldset id="map" aria-label="Välj bana">
+            <button data-map="arena" aria-pressed="true"><canvas width="360" height="200"></canvas><span>Kolosseum</span></button>
+            <button data-map="farm" aria-pressed="false"><canvas width="360" height="200"></canvas><span>Solkvarnen</span></button>
+            <button data-map="ship" aria-pressed="false"><canvas width="360" height="200"></canvas><span>Stormskutan</span></button>
+          </fieldset>
         </div>
         <div class="ratings" id="soloRatings" aria-live="polite"></div>
         <div id="roster" role="group" aria-label="Välj din hjälte">

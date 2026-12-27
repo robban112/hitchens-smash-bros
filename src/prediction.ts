@@ -45,7 +45,7 @@ export class Prediction {
     const sim = (this.sim = this.factory());
     sim.practice = true;
     sim.tick = g.tick;
-    sim.farm=g.farm;
+    sim.stage = g.stage;
     sim.lives = g.lives;
     sim.drop = [...g.drop];
     sim.fighters = g.fighters.map((f, i) => ({

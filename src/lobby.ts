@@ -7,7 +7,7 @@ const btn = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const field = (id: string) => document.getElementById(id) as HTMLSelectElement;
 const panel = document.getElementById("lobby") as HTMLDivElement;
 const code = document.getElementById("code") as HTMLInputElement;
-const map = field("map");
+import { map } from "./maps";
 const count = field("count"),
   ready = btn("ready"),
   status = btn("status");
@@ -317,16 +317,14 @@ export function lobby(
               : "Välj hjälte och tryck på Redo."));
   }
   function sendState(i: number, type = "state") {
-    room!.links
-      .get(i)
-      ?.send({
-        type,
-        seats,
-        index: i,
-        lives: +count.value,
-        farm: map.value === "farm",
-        revision,
-      });
+    room!.links.get(i)?.send({
+      type,
+      seats,
+      index: i,
+      lives: +count.value,
+      stage: map.value,
+      revision,
+    });
   }
   function sync() {
     if (!room || active) return;
@@ -391,7 +389,7 @@ export function lobby(
       room.local = m.index;
       seats = m.seats;
       count.value = String(m.lives);
-      map.value = m.farm === true ? "farm" : "arena";
+      map.value = m.stage === "ship" || m.stage === "farm" ? m.stage : "arena";
       if (m.type === "start") {
         pick.selectedIndex = seats[m.index].hero;
         begin();
@@ -559,10 +557,7 @@ export function lobby(
     } else if (!room) leave();
   }
   count.onchange = changed;
-  map.onchange = () => {
-    map.blur();
-    changed();
-  };
+  map.onchange = changed;
   ready.onclick = () => {
     resumeSound();
     if (room?.host) begin();

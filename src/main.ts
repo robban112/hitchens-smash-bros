@@ -20,7 +20,7 @@ import { arc, Game, defaultOpponent, fighter, type Fighter } from "./game";
 import { drawDrop, drawBarrel, icons, showGuide } from "./pickups";
 import { animateLight, animateSpring } from "./weapon";
 import { drawFarm } from "./farm";
-import { arena, fx as c, bg, rect, text, oval, platform } from "./arena";
+import { ctx, arena, fx as c, rect, text, oval, platform } from "./arena";
 const el = (s: string) => document.getElementById(s)!;
 const dialog = document.querySelector("dialog")!;
 showGuide(el("items"));
@@ -173,12 +173,13 @@ training.bind(
     jumpPresses = lightPresses = 0;
   },
 );
-const map = el("map") as HTMLSelectElement;
+import { map, previewMaps, backdrop } from "./maps";
+import { drawShip } from "./ship";
 function play() {
   if (start.disabled) return;
   startSound();
   game = new Game(chosen, +stocks.value, event, mode.selectedIndex);
-  game.farm = map.value === "farm";
+  game.stage = map.value;
   if (opponent.value !== "")
     game.fighters[1] = fighter(+opponent.value, 1, +stocks.value);
   game.practice = mode.selectedIndex === 5 && !online.room;
@@ -359,9 +360,7 @@ function pad(index: number) {
   return k;
 }
 arena();
-const meadow = new Image();
-meadow.src = "/solkvarnen.jpg";
-let showingFarm = false;
+previewMaps();
 const renderer = new T.WebGLRenderer({
   canvas: el("models"),
   alpha: true,
@@ -525,7 +524,7 @@ const online = lobby(
     play();
     training.show(false);
     game = new Game(seats[0].hero, lives, event, 1);
-    game.farm = map.value === "farm";
+    game.stage = map.value;
     game.setup(seats);
     duel = new Duel(game, online.room!, event);
     el("help").textContent = "Meny";
@@ -539,18 +538,12 @@ const online = lobby(
 );
 start.disabled = false;
 start.textContent = "Starta duell  ›";
+const scenery = ctx("scenery");
 function draw() {
+  scenery.clearRect(0, 0, 1600, 900);
   for (const root of roots) root.visible = false;
   c.clearRect(0, 0, 1600, 900);
-  const farm =
-    (state === "menu" ? map.value === "farm" : game.farm) &&
-    meadow.naturalWidth > 0;
-  if (farm !== showingFarm) {
-    showingFarm = farm;
-    if (farm) bg.drawImage(meadow, 0, 0, 1600, 900);
-    else arena();
-  }
-  bg.canvas.style.filter = farm && state === "menu" ? "brightness(.63)" : "";
+  backdrop(state === "menu" ? map.value : game.stage, state === "menu");
   if (state === "menu") {
     const compact = portraitsReady;
     for (let i = 0; i < heroes.length; i++) {
@@ -580,8 +573,16 @@ function draw() {
     const [itemX = a.x, itemY = a.y] = game.drop;
     const left = Math.min(...xs, inner, itemX),
       right = Math.max(...xs, -inner, itemX);
-    const bottom = Math.min(...ys, itemY, game.farm ? 0 : Infinity),
-      top = Math.max(...ys, game.farm ? 325 : 0, itemY);
+    const bottom = Math.min(
+        ...ys,
+        itemY,
+        game.stage !== "arena" ? 0 : Infinity,
+      ),
+      top = Math.max(
+        ...ys,
+        game.stage === "ship" ? 370 : game.stage === "farm" ? 325 : 0,
+        itemY,
+      );
     let zoom = Math.min(
       1.65,
       1330 / (right - left + 375),
@@ -594,12 +595,13 @@ function draw() {
         800 + shake * Math.sin(clock * 149) + (x - midX) * zoom,
       Y = (y: number) =>
         533 + shake * Math.cos(clock * 112) - (y - midY) * zoom;
-    c.save();
-    c.translate(X(0), Y(0));
-    c.scale(zoom, zoom);
-    if (game.farm) drawFarm(c, floors, game.tick);
-    else floors.forEach(([x, w, y], i) => platform(c, x, -y, w, !i));
-    c.restore();
+    scenery.save();
+    scenery.translate(X(0), Y(0));
+    scenery.scale(zoom, zoom);
+    if (game.stage === "ship") drawShip(scenery, floors, game.tick);
+    else if (game.stage === "farm") drawFarm(scenery, floors, game.tick);
+    else floors.forEach(([x, w, y], i) => platform(scenery, x, -y, w, !i));
+    scenery.restore();
     for (const f of live)
       if (f.hero === 7) spiritField(f, X, Y, zoom, game.tick);
     const [dx, dy, item] = game.drop;

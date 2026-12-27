@@ -33,6 +33,21 @@ export function farmFloors(tick: number) {
     }),
   ];
 }
+export type StageId = "arena" | "farm" | "ship";
+export function shipFloors(tick: number) {
+  const phase = (tick * Math.PI) / 180;
+  const hoist = 60 * Math.sin(phase);
+  const swing = 112 * Math.sin(phase * 0.5);
+  return [
+    floors[0],
+    [-400, 188, 155 + hoist],
+    [400, 188, 155 - hoist],
+    [swing, 204, 117 + 18 * Math.cos(phase)],
+    [-218, 176, 278 - hoist * 0.48],
+    [218, 176, 278 + hoist * 0.48],
+    [-swing, 168, 398 + 18 * Math.sin(phase)],
+  ];
+}
 export type Keys = Set<string>;
 // Timing is in 60 Hz simulation frames. The last strike launches the opponent.
 const dagger = [
@@ -467,9 +482,13 @@ export class Game {
     life?: number;
     f: Fighter;
   }[] = [];
-  farm = false;
+  stage: StageId = "arena";
   get platforms() {
-    return this.farm ? farmFloors(this.tick) : floors;
+    return this.stage === "ship"
+      ? shipFloors(this.tick)
+      : this.stage === "farm"
+        ? farmFloors(this.tick)
+        : floors;
   }
   lives: number;
   emit: EventFn;
@@ -722,8 +741,8 @@ export class Game {
     const previousFloors = this.platforms;
     this.tick++;
     const floors = this.platforms;
-    if (this.farm) {
-      // Move supported actors before input so jumps and drop-through start at the new rim position.
+    if (this.stage !== "arena") {
+      // Move supported actors before input so jumps and drop-through start at the new platform position.
       for (const f of this.fighters) {
         const index = f.hang ? f.hang - 1 : f.ground;
         if (index < 0) continue;
@@ -779,7 +798,7 @@ export class Game {
         Math.random() < 0.025 && this.lives > 1
           ? 9
           : Math.floor(Math.random() * 9),
-        ...(this.farm ? [floors.indexOf(support)] : []),
+        ...(this.stage !== "arena" ? [floors.indexOf(support)] : []),
       ];
     }
     this.fighters.forEach((f, i) => {

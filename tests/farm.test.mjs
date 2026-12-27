@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Game, wheel, floors } from "../src/game.ts";
 function setup() {
   const g = new Game();
-  g.farm = true;
+  g.stage = "farm";
   g.practice = true;
   const f = g.fighters[0],
     j = g.platforms.length - wheel.seats;
@@ -32,5 +32,23 @@ test("jumping or dropping detaches from the wheel", () => {
     for (let n = 0; n < 6; n++) step(key);
     assert.equal(f.ground, -1);
     assert.equal(f.y > g.platforms[j][2], key === "jump");
+  }
+});
+
+test("rigging carries passengers and pickups through a full swing", () => {
+  for (let j = 1; j <= 6; j++) {
+    const { g, f, step } = setup();
+    g.stage = "ship";
+    const [x, , y] = g.platforms[j];
+    Object.assign(f, { x, y, ground: j });
+    const support = j === 1 ? 2 : 1;
+    g.drop = [0, 0, 1, support];
+    for (let t = 0; t < 720; t++) {
+      step();
+      assert.equal(f.ground, j);
+      assert.equal(g.drop[1], g.platforms[support][2] + 32);
+      assert.ok(Math.abs(f.x - g.platforms[j][0]) < 0.001);
+      assert.equal(f.y, g.platforms[j][2]);
+    }
   }
 });
