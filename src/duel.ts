@@ -130,7 +130,14 @@ export class Duel {
         previous: g.fighters.map((f) => [...f.prev]),
         ack: g.fighters.map((_, i) => this.inputs.get(i)?.seq ?? 0),
         tick: g.tick,
-        shots: g.shots.map(({ x, y, kind, d }) => ({ x, y, kind, d })),
+        shots: g.shots.map(({ x, y, kind, d, vy, style }) => ({
+          x,
+          y,
+          kind,
+          d,
+          vy,
+          style,
+        })),
         drop: g.drop,
         signals: this.signals,
       };

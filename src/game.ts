@@ -221,6 +221,8 @@ export function fighter(hero: number | boolean, side: number, lives: number) {
     buffer: 0,
     aim: 0,
     vertical: 0,
+    finishPitch: 0,
+    aimed: false,
     flip: 0,
     damage: 0,
     lives,
@@ -390,7 +392,28 @@ export const comboPairs = [
     combo("talon", 6, 10, 32, 105, 79, 14, 14, 33, 7, 6),
   ],
 ] as const;
-const combos = new Map(comboPairs.flat().map((move) => [move.id, move]));
+const shotFinish = combo("volley", 7, 1, 31, 0, 0, 11, 9, 13);
+const smashFinish = combo("breaker", 15, 5, 49, 121, 59, 24, 20, 19);
+const combos = new Map(
+  [...comboPairs.flat(), shotFinish, smashFinish].map((move) => [
+    move.id,
+    move,
+  ]),
+);
+// Pitch is relative to facing, positive above the horizontal. Lock it on startup.
+export function finishContact(
+  f: Fighter,
+  dx: number,
+  dy: number,
+  move: ReturnType<typeof combo>,
+) {
+  if (move.radial) return Math.hypot(dx, dy) < move.reach;
+  const cos = Math.cos(f.finishPitch),
+    sin = Math.sin(f.finishPitch);
+  const along = dx * f.dir * cos + dy * sin,
+    across = dy * cos - dx * f.dir * sin;
+  return along >= -8 && along < move.reach && Math.abs(across) < move.height;
+}
 export function comboMove(move: string) {
   return combos.get(move);
 }
@@ -491,6 +514,7 @@ export class Game {
     y: number;
     d: number;
     kind?: string;
+    style?: number;
     vy?: number;
     life?: number;
     f: Fighter;
@@ -627,6 +651,7 @@ export class Game {
     grab = false,
     light?: Strike,
     source: "strike" | "spell" | "barrel" = "strike",
+    projectileAngle?: number,
   ) {
     if (!o.lives || o.respawn || f.team === o.team || o.inv || o.impact) return;
     if (source === "strike") f.struck |= 1 << this.fighters.indexOf(o);
@@ -704,11 +729,22 @@ export class Game {
       (o.big ? 1 - Math.min(0.14, o.damage * 0.001) : 1) *
       (f.giant ? 1.28 : 1);
     const steering = Number(o.prev.has("up")) - Number(o.prev.has("down"));
+    const aimed = f.aimed && source === "strike" && comboMove(f.move);
     const angle =
-      ((launchAngle(f, grab, source) + steering * 11) * Math.PI) / 180;
+      (projectileAngle ??
+        (aimed && f.finishPitch
+          ? f.finishPitch
+          : (launchAngle(f, grab, source) * Math.PI) / 180)) +
+      (steering * 11 * Math.PI) / 180;
     const speed = v * 1.19;
     o.vx =
-      (grab ? f.dir : Math.sign(o.x - f.x) || f.dir) * speed * Math.cos(angle);
+      (projectileAngle !== undefined
+        ? 1
+        : grab || aimed
+          ? f.dir
+          : Math.sign(o.x - f.x) || f.dir) *
+      speed *
+      Math.cos(angle);
     o.vy = speed * Math.sin(angle);
     if (source === "strike" && !grab) f.confirm = 9;
     // Keep launch distance independent of the longer counterattack lockout.
@@ -850,24 +886,24 @@ export class Game {
       // Resolve the chord in either order before the first attack connects.
       const [chord, finisher] = comboPairs[f.owl ? 8 : f.hero];
       const canCombo = !f.stun && !f.charge && !held("shield");
+      const dy = +held("up") - +held("down");
+      const directed = dx !== 0 || dy !== 0;
+      const route =
+        canCombo && directed && f.lightWindow > 0 && f.lightIndex === 1;
       const chordPressed =
         canCombo &&
         (!chord.lift || !f.leapt) &&
+        !(route && !lightPress) &&
         ((tap("special") && (lightPress || (f.move === "hit" && f.wind > 0))) ||
           (lightPress && f.move === "special" && f.wind > 0));
+      const lateThird = f.lightIndex === 2 && f.move === "hit" && f.wind > 0;
+      const pendingThird =
+        f.command === "hit" && f.buffer > 0 && !f.aim && !f.vertical;
+      const directionTap = ["right", "left", "up", "down"].some(tap);
       const finishPressed =
-        canCombo &&
-        f.ground >= 0 &&
-        dx === f.dir &&
-        !held("up") &&
-        !held("down") &&
-        (f.lightWindow > 0 ||
-          (f.move === "hit" && f.lightIndex === 2 && f.wind > 0)) &&
-        ((lightPress && f.lightIndex === 1) ||
-          (f.lightIndex === 2 &&
-            f.move === "hit" &&
-            f.wind > 0 &&
-            tap(dx > 0 ? "right" : "left")));
+        (route && (lightPress || (pendingThird && directionTap))) ||
+        (canCombo && directed && lateThird && directionTap);
+      const alternate = route && (tap("special") || tap("heavy"));
       if (
         ((chordPressed && (f.move === "hit" || f.move === "special")) ||
           (finishPressed && f.lightIndex === 2)) &&
@@ -879,17 +915,21 @@ export class Game {
         ? chord.id
         : finishPressed
           ? finisher.id
-          : ["dodge", "grab", "special", "heavy", "ult", "use"].find((key) =>
-              tap(key),
-            ) || (lightPress ? "hit" : "");
+          : alternate
+            ? tap("heavy")
+              ? smashFinish.id
+              : shotFinish.id
+            : ["dodge", "grab", "special", "heavy", "ult", "use"].find((key) =>
+                tap(key),
+              ) || (lightPress ? "hit" : "");
       const shielding = held("shield") && f.blocks > 0;
       if (command && !f.charge && (!shielding || command === "dodge")) {
         f.command = command;
         f.aim = dx;
-        f.vertical = +held("up") - +held("down");
+        f.vertical = dy;
         f.buffer = 6;
         if (
-          command === finisher.id ||
+          (comboMove(command) && command !== chord.id) ||
           (command === "hit" && f.lightWindow && !dx && !f.vertical)
         )
           f.buffer = Math.max(6, f.cd + 1);
@@ -965,7 +1005,12 @@ export class Game {
       if (held("wPress")) f.jumpDelay = 4;
       if (tap("descend") && f.ground > 0) f.dropDelay = 4;
       const aiming =
-        command || held("special") || held("hit") || held("heavy") || shielding;
+        command ||
+        comboMove(f.command) ||
+        held("special") ||
+        held("hit") ||
+        held("heavy") ||
+        shielding;
       if (aiming) f.jumpDelay = f.dropDelay = 0;
       const jumpNow = f.jumpDelay > 0 && --f.jumpDelay === 0;
       const dropNow =
@@ -1131,6 +1176,13 @@ export class Game {
                 f.chargedStrike = f.big && move === "heavy" && f.rage >= 3;
                 if (f.chargedStrike) f.rage = 0;
                 f.move = f.action = move;
+                f.aimed =
+                  move === finisher.id ||
+                  move === shotFinish.id ||
+                  move === smashFinish.id;
+                f.finishPitch = f.aimed
+                  ? Math.atan2(f.vertical, Math.abs(side))
+                  : 0;
                 f.wind =
                   move === "nova" || move === "eclipse"
                     ? 16
@@ -1376,8 +1428,15 @@ export class Game {
       const comboSpec = comboMove(f.move);
       if (comboSpec && !f.stun && f.anim) {
         if (f.wind === 3) {
-          f.vx = f.dir * comboSpec.travel;
-          if (comboSpec.lift) {
+          f.vx = f.dir * comboSpec.travel * Math.cos(f.finishPitch);
+          if (f.finishPitch && comboSpec.travel) {
+            f.vy =
+              Math.abs(comboSpec.travel) * Math.sin(f.finishPitch) +
+              (f.finishPitch > 0 ? 2 : 0);
+            if (f.finishPitch < 0 && f.ground > 0) f.y -= 5;
+            f.ground = -1;
+            f.leapt = true;
+          } else if (comboSpec.lift) {
             f.vy = comboSpec.lift;
             f.ground = -1;
             f.leapt = true;
@@ -1425,6 +1484,19 @@ export class Game {
           grab = m === "grab";
         const light =
           m === "hit" ? lightMoves(f.hero, f.owl)[f.lightIndex] : undefined;
+        if (first && m === shotFinish.id) {
+          this.shots.push({
+            x: f.x,
+            y: f.y + 38,
+            d: f.dir * Math.cos(f.finishPitch),
+            vy: 15 * Math.sin(f.finishPitch),
+            kind: "volley",
+            life: 36,
+            f,
+            style: f.owl ? 8 : f.hero,
+          });
+          return;
+        }
         if (first && m === "sweep" && f.hero === 2) {
           f.hasRune = true;
           f.runeTime = 300;
@@ -1578,11 +1650,7 @@ export class Game {
             continue;
           }
           if (comboSpec) {
-            const touches = comboSpec.radial
-              ? Math.hypot(dist, o.y - f.y) < comboSpec.reach
-              : dist * f.dir >= -8 &&
-                dist * f.dir < comboSpec.reach &&
-                Math.abs(o.y - f.y) < comboSpec.height;
+            const touches = finishContact(f, dist, o.y - f.y, comboSpec);
             const echo =
               m === "thunder" &&
               f.totem &&
@@ -1812,9 +1880,31 @@ export class Game {
         if (o.reflect) {
           s.f = o;
           s.d *= -1;
+          if (s.kind === "volley") {
+            s.vy = -(s.vy ?? 0);
+            s.y += s.vy * 4;
+          }
           s.x += s.d * 55;
           this.emit(o, "Speglad!");
           return true;
+        }
+        if (s.kind === "volley") {
+          const angle = Math.atan2(s.vy ?? 0, s.d * 15);
+          this.hit(
+            s.f,
+            o,
+            shotFinish.damage,
+            shotFinish.power,
+            false,
+            undefined,
+            "spell",
+            Math.abs(s.vy ?? 0) < 0.01
+              ? s.d > 0
+                ? 0.2
+                : Math.PI - 0.2
+              : angle,
+          );
+          return false;
         }
         if (s.kind === "bottle") {
           this.detonate(s.f, s.x, s.y, 95, 13, 9);
