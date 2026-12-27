@@ -238,6 +238,51 @@ export function portrait(index: number) {
   result.setAttribute("aria-hidden", "true");
   return result;
 }
+const signatures = [
+  [],
+  [
+    "Markskalv",
+    "Slå yxan i marken och kasta upp fiender framför dig.",
+    "Öltunna",
+    "Rusa fram med magen först och tackla bort motståndaren.",
+  ],
+  [
+    "Reva",
+    "Dra in fiender från alla håll.",
+    "Prismastråle",
+    "Skjut en lång, låg stråle genom ett prisma.",
+  ],
+  [
+    "Klor / Virvelvind",
+    "Panter slår med klorna och backar. Uggla lyfter i en fjädervirvel.",
+    "Bett / Rovslag",
+    "Panter hoppar fram och biter. Uggla lyfter med klorna först.",
+  ],
+  [
+    "Sköldstöt",
+    "Reflektera attacker under uppladdningen och slå med skölden.",
+    "Domslut",
+    "Slå upp fienden i en pelare av ljus.",
+  ],
+  [
+    "Bubbelbad",
+    "Skaka flaskan och skicka fienden uppåt i ett skumregn.",
+    "Korkskott",
+    "Skjut iväg korken rakt fram på långt håll.",
+  ],
+  [
+    "Själaskörd",
+    "Svep runt och läk 5 procentenheter per träffad fiende.",
+    "Isvägg",
+    "Res vassa isspetsar framför dig.",
+  ],
+  [
+    "Rotgrepp",
+    "Bind fiender på plats med rötter.",
+    "Åsknedslag",
+    "Kalla ner blixtar framför dig och vid din totem.",
+  ],
+];
 export function showAbilities(i: number) {
   const detail = document.getElementById("details")!;
   const h = champions[i];
@@ -247,7 +292,16 @@ export function showAbilities(i: number) {
     "</h3><div>" +
     h.style +
     "</div>" +
-    h.moves
+    [
+      ...h.moves.slice(0, 1),
+      ...(i
+        ? [
+            ["J + K", signatures[i][0], signatures[i][1]],
+            ["J J →J", signatures[i][2], signatures[i][3]],
+          ]
+        : []),
+      ...h.moves.slice(1),
+    ]
       .map(
         ([key, title, desc]) =>
           '<div class="ability"><kbd>' +
