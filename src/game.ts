@@ -13,6 +13,26 @@ export const floors = [
   [190, 215, 476],
   [0, 252, 595],
 ];
+export const wheel = { radius: 174, height: 217, seats: 6, period: 900 };
+export const wheelAngle = (tick: number) =>
+  (-2 * Math.PI * (tick % wheel.period)) / wheel.period;
+export function farmFloors(tick: number) {
+  return [
+    floors[0],
+    [-400, 188, 119],
+    [400, 188, 119],
+    [-365, 162, 253],
+    [365, 162, 253],
+    ...Array.from({ length: wheel.seats }, (_, i) => {
+      const a = wheelAngle(tick) + (i * 2 * Math.PI) / wheel.seats;
+      return [
+        wheel.radius * Math.cos(a),
+        144,
+        wheel.height + wheel.radius * Math.sin(a),
+      ];
+    }),
+  ];
+}
 export type Keys = Set<string>;
 // Timing is in 60 Hz simulation frames. The last strike launches the opponent.
 const dagger = [
@@ -447,6 +467,10 @@ export class Game {
     life?: number;
     f: Fighter;
   }[] = [];
+  farm = false;
+  get platforms() {
+    return this.farm ? farmFloors(this.tick) : floors;
+  }
   lives: number;
   emit: EventFn;
   sound: EventFn = () => {};
@@ -695,7 +719,23 @@ export class Game {
   private frozenKeys: Keys[] = [];
   advance(inputs: (Keys | undefined)[]) {
     if (this.over) return;
+    const previousFloors = this.platforms;
     this.tick++;
+    const floors = this.platforms;
+    if (this.farm) {
+      // Move supported actors before input so jumps and drop-through start at the new rim position.
+      for (const f of this.fighters) {
+        const index = f.hang ? f.hang - 1 : f.ground;
+        if (index < 0) continue;
+        f.x += floors[index][0] - previousFloors[index][0];
+        f.y += floors[index][2] - previousFloors[index][2];
+      }
+      const support = this.drop[3];
+      if (support !== undefined) {
+        this.drop[0] = floors[support][0];
+        this.drop[1] = floors[support][2] + 32;
+      }
+    }
     for (const f of this.fighters)
       if (f.shieldCooldown && !--f.shieldCooldown) f.blocks = 3;
     const remember = () =>
@@ -731,13 +771,15 @@ export class Game {
           ),
         );
       const pool = visible.length ? visible : floors.slice(1);
-      let [x, , y] = pool[Math.floor(Math.random() * pool.length)];
+      const support = pool[Math.floor(Math.random() * pool.length)];
+      const [x, , y] = support;
       this.drop = [
         x,
         y + 32,
         Math.random() < 0.025 && this.lives > 1
           ? 9
           : Math.floor(Math.random() * 9),
+        ...(this.farm ? [floors.indexOf(support)] : []),
       ];
     }
     this.fighters.forEach((f, i) => {
@@ -1585,10 +1627,16 @@ export class Game {
             );
         f.y += f.vy;
         if (!f.airFacing) f.airFacing = f.dir;
+        const riding = f.ground;
         f.ground = -1;
         floors.forEach(([x, w, y], j) => {
           let edge = Math.abs(f.x - x) - w / 2;
-          if (edge <= 0 && old >= y && f.y <= y && f.vy <= 0) {
+          if (
+            edge <= 0 &&
+            old >= (riding === j ? y : previousFloors[j][2]) &&
+            f.y <= y &&
+            f.vy <= 0
+          ) {
             if (f.tech && f.stun && f.vy < -3) {
               f.stun = f.launch = f.tech = 0;
               f.inv = 18;
@@ -1617,7 +1665,7 @@ export class Game {
             f.y > y - 65 &&
             f.vy < 0
           ) {
-            f.hang = 1;
+            f.hang = j + 1;
             f.rose = false;
             f.y = y - 49;
             f.vy = f.vx = 0;
